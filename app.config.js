@@ -14,7 +14,6 @@ export default ({ config }) => ({
       "expo-build-properties",
       {
         "android": {
-          "kotlinVersion": "2.1.20",
           "compileSdkVersion": 36,
           "targetSdkVersion": 36,
           "buildToolsVersion": "36.0.0"
