@@ -6,7 +6,7 @@ import {
     StyleSheet,
     ActivityIndicator,
     StatusBar,
-    Animated, // Usaremos Animated estándar, es más estable
+    Animated,
     KeyboardAvoidingView,
     Platform,
     ScrollView,
@@ -14,7 +14,6 @@ import {
     Alert,
     TextInput
 } from 'react-native';
-// IMPORTANTE: Usamos la librería correcta para evitar warnings
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -72,14 +71,13 @@ const PasswordStrength = ({ password }) => {
     const strength = criteria.filter(c => c.valid).length;
     const colors = ['#EF4444', '#F59E0B', '#10B981']; 
     
-    // CORRECCIÓN: Usamos Animated.Value estándar para evitar el crash de LayoutAnimation
     const widthAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
         Animated.timing(widthAnim, {
             toValue: (strength / 3) * 100,
             duration: 300,
-            useNativeDriver: false, // width no soporta native driver, pero es seguro aquí
+            useNativeDriver: false,
         }).start();
     }, [strength]);
 
@@ -152,53 +150,47 @@ const RegisterScreen = () => {
     };
 
     const handleRegister = async () => {
-    if (!validate()) {
-        if (Platform.OS === 'ios') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        return;
-    }
-
-    setIsLoading(true);
-    setErrors({}); 
-
-    try {
-        const payload = {
-            name: formData.name,
-            email: formData.email.toLowerCase().trim(),
-            password: formData.password,
-            restaurantName: formData.restaurantName,
-            phoneNumber: ''
-        };
-
-        // 1. Esto actualiza el estado global 'isAuthenticated' a true
-        await register(payload);
-
-        if (Platform.OS === 'ios') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        
-        // 2. ELIMINA ESTA LÍNEA:
-        // navigation.replace('Plans');  <-- BORRAR ESTO CAUSA EL ERROR
-        
-        // No necesitamos hacer nada más. 
-        // El AppNavigator detectará el cambio de usuario y cambiará la pantalla solo.
-
-    } catch (error) {
-        // Logs limpios para sistema
-        console.log('[RegisterSystem] Error:', error.message);
-
-        let userMessage = 'Ocurrió un problema inesperado. Por favor intenta de nuevo.';
-        
-        if (error.response?.status === 409) {
-            userMessage = 'Este correo ya está registrado. Intenta iniciar sesión.';
-        } else if (error.response?.data?.message) {
-            userMessage = error.response.data.message;
+        if (!validate()) {
+            if (Platform.OS === 'ios') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+            return;
         }
 
-        Alert.alert('Atención', userMessage);
-        
-        if (Platform.OS === 'ios') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        
-        setIsLoading(false);
-    }
-};
+        setIsLoading(true);
+        setErrors({}); 
+
+        try {
+            const payload = {
+                name: formData.name,
+                email: formData.email.toLowerCase().trim(),
+                password: formData.password,
+                restaurantName: formData.restaurantName,
+                phoneNumber: ''
+            };
+
+            // Cambia el estado global de autenticación
+            await register(payload);
+
+            if (Platform.OS === 'ios') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+        } catch (error) {
+            console.log('[RegisterSystem] Error capturado en vista:', error.message);
+
+            let userMessage = 'Ocurrió un problema inesperado. Por favor intenta de nuevo.';
+            
+            if (error.response?.status === 409) {
+                userMessage = 'Este correo ya está registrado. Intenta iniciar sesión.';
+            } else if (error.response?.data?.message) {
+                userMessage = error.response.data.message;
+            }
+
+            Alert.alert('Atención', userMessage);
+            
+            if (Platform.OS === 'ios') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        } finally {
+            // CORRECCIÓN: Garantiza la reactivación de la interfaz bajo cualquier escenario de fallo
+            setIsLoading(false);
+        }
+    };
 
     return (
         <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -248,7 +240,8 @@ const RegisterScreen = () => {
                             error={errors.email}
                         />
 
-                        <View>
+                        {/* CORRECCIÓN: Contenedor con posicionamiento relativo explícito */}
+                        <View style={{ position: 'relative' }}>
                             <ModernInput 
                                 icon="lock" 
                                 placeholder="Contraseña" 
@@ -261,6 +254,7 @@ const RegisterScreen = () => {
                             <TouchableOpacity 
                                 style={styles.eyeIcon} 
                                 onPress={() => setShowPassword(!showPassword)}
+                                activeOpacity={0.7}
                             >
                                 <Feather name={showPassword ? "eye-off" : "eye"} size={20} color="#666" />
                             </TouchableOpacity>
@@ -378,6 +372,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
         right: 16,
         top: 18,
+        zIndex: 10, // Asegura clics directos sobre el icono absoluto
     },
     passwordStrengthContainer: {
         marginBottom: 24,
@@ -402,7 +397,7 @@ const styles = StyleSheet.create({
         fontSize: 12,
     },
     criteriaTextValid: {
-        color: '#10B981', // Verde
+        color: '#10B981',
     },
     submitButton: {
         borderRadius: 12,

@@ -6,27 +6,37 @@ import { NavigationContainer } from '@react-navigation/native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 
-// --- TUS PANTALLAS (Importaciones coincidentes con tu directorio) ---
+// --- PANTALLAS DE AUTH ---
 import LandingPage from '../screens/LandingPage';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
+
+// --- PANTALLAS PRINCIPALES ---
 import MonitorScreen from '../screens/MonitorScreen';
+import ReportScreen from '../screens/ReportScreen';
+import LogbookScreen from '../screens/LogbookScreen';
+import TasksScreen from '../screens/TasksScreen';
 
-// Pantallas de Pago (Nombres de archivo reales)
-import PlanSelectionScreen from '../screens/PlanSelection';     // Archivo: PlanSelection.js
-import PaymentGatewayScreen from '../screens/PaymentScreen';    // Archivo: PaymentScreen.js
-import PaymentSuccessScreen from '../screens/PaymentSuccess';   // Archivo: PaymentSuccess.js
-import PaymentPendingScreen from '../screens/PaymentPending';   // Archivo: PaymentPending.js
-import PaymentFailureScreen from '../screens/PaymentFailure';   // Archivo: PaymentFailure.js
+// --- PANTALLAS DE PAGO ---
+import PlanSelectionScreen from '../screens/PlanSelection';
+import PaymentGatewayScreen from '../screens/PaymentScreen';
+import PaymentSuccessScreen from '../screens/PaymentSuccess';
+import PaymentPendingScreen from '../screens/PaymentPending';
+import PaymentFailureScreen from '../screens/PaymentFailure';
 
-// Pantallas Adicionales (Detectadas en tu directorio)
-import HelpCenterScreen from '../screens/HelpCenterScreen';
+// --- PANTALLAS DE CONFIGURACIÓN ---
 import SettingsScreen from '../screens/SettingsScreen';
+import NotificationSettingsScreen from '../screens/NotificationSettingsScreen';
+import ContactScreen from '../screens/ContactScreen';
+import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 
-// Componente del Menú Lateral
+// --- PANTALLAS DE SOPORTE ---
+import HelpCenterScreen from '../screens/HelpCenterScreen';
+
+// --- COMPONENTES ---
 import CustomDrawer from '../components/CustomDrawer';
 
-// Contexto
+// --- CONTEXTO ---
 import { useAuth } from '../context/AuthContext';
 
 const Stack = createStackNavigator();
@@ -43,11 +53,10 @@ const AuthStack = () => {
     );
 };
 
-// 2. Stack para el flujo de Pagos (Se abre "encima" del menú)
+// 2. Stack para el flujo de Pagos
 const PaymentStack = () => {
     return (
         <Stack.Navigator screenOptions={{ headerShown: false }}>
-            {/* OJO: El componente es PlanSelectionScreen, pero viene del archivo PlanSelection.js */}
             <Stack.Screen name="PlansList" component={PlanSelectionScreen} />
             <Stack.Screen name="Payment" component={PaymentGatewayScreen} />
             <Stack.Screen name="PaymentSuccess" component={PaymentSuccessScreen} />
@@ -57,33 +66,46 @@ const PaymentStack = () => {
     );
 };
 
-// 3. Drawer Principal (Menú Lateral)
+// 3. Stack para Configuración (permite sub-navegación interna)
+const SettingsStack = () => {
+    return (
+        <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="SettingsHome" component={SettingsScreen} />
+            <Stack.Screen name="NotificationSettings" component={NotificationSettingsScreen} />
+            <Stack.Screen name="Contact" component={ContactScreen} />
+            <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+        </Stack.Navigator>
+    );
+};
+
+// 4. Drawer Principal (Menú Lateral) - TOTALMENTE EN LIMPIO Y BLINDADO
 const MainDrawer = () => {
     const { user } = useAuth();
-    const initialRoute = (!user?.plan?.name || user.plan.name === 'Sin Plan Activo') ? 'Plans' : 'Monitor';
+    
+    // Extraemos el nombre del plan de forma segura (Login o Registro)
+    const userPlanName = user?.plan?.name || user?.plan; 
+    const hasActivePlan = userPlanName && userPlanName !== 'Sin Plan Activo';
+    
+    // Si no tiene plan activo, lo forzamos a iniciar en 'Plans' de manera estricta
+    const initialRoute = hasActivePlan ? 'Monitor' : 'Plans';
 
     return (
        <Drawer.Navigator
             initialRouteName={initialRoute}
-            // 1. IMPORTANTE: Esta propiedad va AQUÍ, como atributo directo, con signo de IGUAL (=).
-            // Esto desactiva la implementación vieja que choca con Reanimated 3.
-            useLegacyImplementation={false} 
-
-            // 2. Aquí pasamos tu componente personalizado
             drawerContent={(props) => <CustomDrawer {...props} />}
-            
-            // 3. Las opciones visuales van AQUÍ dentro (con dos puntos :)
             screenOptions={{
-                headerShown: false, // Ocultamos el header default
-                drawerActiveBackgroundColor: 'rgba(253, 184, 19, 0.15)', // Fondo dorado suave activo
-                drawerActiveTintColor: '#FDB813', // Texto dorado activo
-                drawerInactiveTintColor: '#A0A0A0', // Texto gris inactivo
+                headerShown: false,
+                drawerActiveBackgroundColor: 'rgba(253, 184, 19, 0.15)',
+                drawerActiveTintColor: '#FDB813',
+                drawerInactiveTintColor: '#A0A0A0',
                 drawerLabelStyle: { marginLeft: -20, fontSize: 15, fontWeight: '500' },
                 drawerStyle: {
                     backgroundColor: '#000',
                     width: 300,
                 },
                 swipeEdgeWidth: 100,
+                // Si no tiene plan activo, bloqueamos el arrastre lateral por seguridad
+                swipeEnabled: hasActivePlan,
             }}
         >
             <Drawer.Screen 
@@ -92,6 +114,33 @@ const MainDrawer = () => {
                 options={{
                     drawerIcon: ({ color }) => <MaterialCommunityIcons name="monitor-dashboard" size={22} color={color} />,
                     title: 'Dashboard Operativo'
+                }}
+            />
+
+            <Drawer.Screen 
+                name="Reports" 
+                component={ReportScreen} 
+                options={{
+                    drawerIcon: ({ color }) => <Feather name="bar-chart-2" size={22} color={color} />,
+                    title: 'Reportes'
+                }}
+            />
+
+            <Drawer.Screen 
+                name="Logbook" 
+                component={LogbookScreen} 
+                options={{
+                    drawerIcon: ({ color }) => <Feather name="book-open" size={22} color={color} />,
+                    title: 'Bitácora'
+                }}
+            />
+
+            <Drawer.Screen 
+                name="Tasks" 
+                component={TasksScreen} 
+                options={{
+                    drawerIcon: ({ color }) => <Feather name="check-square" size={22} color={color} />,
+                    title: 'Tareas'
                 }}
             />
             
@@ -106,7 +155,7 @@ const MainDrawer = () => {
 
             <Drawer.Screen 
                 name="Settings" 
-                component={SettingsScreen} 
+                component={SettingsStack} 
                 options={{
                     drawerIcon: ({ color }) => <Feather name="settings" size={22} color={color} />,
                     title: 'Configuración'
@@ -125,7 +174,7 @@ const MainDrawer = () => {
     );
 };
 
-// 4. Navegador Raíz que decide qué mostrar
+// 5. Navegador Raíz que decide qué mostrar
 const AppNavigator = () => {
     const { isAuthenticated, isLoading } = useAuth();
 
@@ -135,9 +184,8 @@ const AppNavigator = () => {
     const linkingConfig = {
         prefixes: [prefix, 'nextmanager://', 'https://nextmanager.app'],
         config: {
-            // Cuando estemos autenticados, MainDrawer está activo
             screens: {
-                Plans: { // El nombre del Drawer.Screen que monta PaymentStack
+                Plans: {
                     screens: {
                         PaymentSuccess: 'payment-success',
                         PaymentPending: 'payment-pending',

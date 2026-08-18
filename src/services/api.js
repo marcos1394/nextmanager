@@ -174,7 +174,7 @@ export const getAccountDetails = async () => {
 
 export const forgotPassword = async (email) => {
     try {
-        const response = await api.post('/auth/forgot-password', { email });
+        const response = await api.post('/auth/password/forgot', { email });
         return response.data;
     } catch (error) {
         throw error.response?.data || new Error('Error al solicitar recuperación de contraseña.');
@@ -183,7 +183,7 @@ export const forgotPassword = async (email) => {
 
 export const resetPassword = async (token, newPassword) => {
     try {
-        const response = await api.post('/auth/reset-password', { token, newPassword });
+        const response = await api.post('/auth/password/reset', { token, newPassword });
         return response.data;
     } catch (error) {
         throw error.response?.data || new Error('Error al resetear la contraseña.');
@@ -220,6 +220,35 @@ export const getPurchaseStatus = async (purchaseId) => {
         return response.data;
     } catch (error) {
         throw error.response?.data || new Error('Error al verificar el estado de la compra.');
+    }
+};
+
+export const getSubscriptionStatus = async () => {
+    try {
+        const response = await api.get('/payments/status');
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || new Error('Error al obtener el estado de la suscripción.');
+    }
+};
+
+export const getPaymentHistory = async () => {
+    try {
+        const response = await api.get('/payments/history');
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || new Error('Error al obtener el historial de pagos.');
+    }
+};
+
+// --- Auth Service (Extended) ---
+
+export const changePassword = async (currentPassword, newPassword) => {
+    try {
+        const response = await api.post('/auth/password/change', { currentPassword, newPassword });
+        return response.data;
+    } catch (error) {
+        throw error.response?.data || new Error('Error al cambiar la contraseña.');
     }
 };
 

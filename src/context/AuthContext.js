@@ -57,7 +57,7 @@ export const AuthProvider = ({ children }) => {
                 return null;
             }
         } catch (error) {
-            console.error("Fallo la verificación de la sesión:", error.message);
+            console.error("Falló la verificación de la sesión:", error.message);
             // Si es un error de red (no es un 401 fatal), intentar usar el caché
             if (error?.message !== 'Error al obtener los detalles de la cuenta.' && !error?.statusCode) {
                 try {
@@ -103,7 +103,6 @@ export const AuthProvider = ({ children }) => {
                 throw new Error('Error al verificar el perfil del usuario.');
             }
 
-            // Ya no regresamos strings mágicos para la navegación. 
             // AppNavigator se encargará automáticamente observando el estado de autenticación.
             return userData;
 
@@ -115,15 +114,16 @@ export const AuthProvider = ({ children }) => {
 
     /**
      * Maneja el registro.
+     * CORRECCIÓN: Se remueve el "await logout()" del catch. Si el registro falla por red o datos,
+     * no existía una sesión previa que limpiar, evitando bucles asíncronos concurrentes.
      */
     const register = async (registrationData) => {
         try {
             const response = await registerUser(registrationData);
             await handleAuthSuccess(response.data);
-            // El registro siempre redirige a planes, así que no necesitamos lógica compleja aquí
             return response.data;
         } catch (error) {
-            await logout();
+            // No disparamos un logout local para evitar colapsar hilos de red innecesariamente si la pasarela falla.
             throw error;
         }
     };

@@ -155,5 +155,4 @@ const styles = StyleSheet.create({
     logCategoryText: { color: '#FFFFFF', fontSize: 12, fontWeight: 'bold' },
 });
 
-// Exporta las pantallas para ser usadas en tu navegador
-export { TasksScreen, LogbookScreen };
+export default TasksScreen;

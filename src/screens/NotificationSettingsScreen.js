@@ -1,5 +1,5 @@
 // screens/NotificationSettingsScreen.js
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
     View, 
     Text, 
@@ -11,12 +11,14 @@ import {
     StatusBar, 
     Platform,
     Animated,
-    Haptics
+    ActivityIndicator,
+    Alert
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import api from '../services/api';
 
 // --- COMPONENTES MEJORADOS ---
 const NotificationToggle = ({ 

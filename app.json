@@ -7,7 +7,6 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
@@ -18,7 +17,7 @@
     },
     "android": {
       "minSdkVersion": 23,
-      "targetSdkVersion": 34, 
+      "targetSdkVersion": 34,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -28,24 +27,10 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-
-    "runtimeVersion": "1.0.0", 
-
+    "runtimeVersion": "1.0.0",
     "updates": {
       "url": "https://u.expo.dev/8387b113-b372-4944-8b0e-8c1c65945631"
     },
-
-    "plugins": [
-      [
-        "expo-build-properties",
-        {
-          "android": {
-            "kotlinVersion": "2.0.0"
-          }
-        }
-      ]
-    ],
-
     "extra": {
       "eas": {
         "projectId": "8387b113-b372-4944-8b0e-8c1c65945631"

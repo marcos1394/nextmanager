@@ -11,7 +11,6 @@ import {
     TouchableOpacity,
     ScrollView,
     ActivityIndicator,
-    ActivityIndicator,
     RefreshControl
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -62,7 +61,7 @@ const AnimatedHeader = ({ totalSales, isLive }) => {
                     </View>
                 </View>
                 <Animated.View style={[styles.liveIndicator, { transform: [{ scale: pulseAnim }] }]}>
-                    <View style={[styles.liveIndicatorBlur, { backgroundColor: 'rgba(0,0,0,0.5)' }]}> 
+                    <View style={[styles.liveIndicatorBlur, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
                         <View style={[styles.liveDot, { backgroundColor: isLive ? '#10B981' : '#EF4444' }]} />
                         <Text style={[styles.liveText, { color: isLive ? '#10B981' : '#EF4444' }]}>{isLive ? 'EN VIVO' : 'PAUSADO'}</Text>
                     </View>
@@ -127,10 +126,10 @@ const QuickStats = ({ data }) => {
     return (
         <View style={styles.quickStatsContainer}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quickStatsScroll}>
-                <StatCard icon="cash-multiple" label="Ventas" value={`$${totalSales.toLocaleString('es-MX', {maximumFractionDigits:0})}`} />
+                <StatCard icon="cash-multiple" label="Ventas" value={`$${totalSales.toLocaleString('es-MX', { maximumFractionDigits: 0 })}`} />
                 <StatCard icon="table-chair" label="Mesas" value={totalTables.toString()} />
                 <StatCard icon="clipboard-list" label="Órdenes" value={totalOrders.toString()} />
-                <StatCard icon="calculator" label="Ticket" value={`$${avgTicket.toLocaleString('es-MX', {maximumFractionDigits:0})}`} />
+                <StatCard icon="calculator" label="Ticket" value={`$${avgTicket.toLocaleString('es-MX', { maximumFractionDigits: 0 })}`} />
                 <StatCard icon="account-group" label="Staff" value={`${activeWaiters}`} />
             </ScrollView>
         </View>
@@ -150,7 +149,7 @@ const DetailRow = ({ label, value, isLast }) => (
 
 const MonitorScreen = ({ navigation }) => {
     const { user } = useAuth();
-    
+
     // Estado unificado
     const [dashboardData, setDashboardData] = useState({
         waiterRanking: [],
@@ -176,12 +175,12 @@ const MonitorScreen = ({ navigation }) => {
         }
 
         // Si llegamos aquí, SÍ tiene restaurante
-        setHasRestaurant(true); 
+        setHasRestaurant(true);
         const restaurantId = user.restaurants[0].id;
 
         try {
             setError(null);
-            
+
             // Llamadas paralelas a los endpoints
             const [chequesRes, cheqdetRes, productsRes, paymentsRes] = await Promise.all([
                 api.get(`/pos/query/${restaurantId}/cheques`),
@@ -217,20 +216,20 @@ const MonitorScreen = ({ navigation }) => {
 
             // B. Top Productos
             const prodSales = details.reduce((acc, d) => {
-                if(!acc[d.idproducto]) acc[d.idproducto] = {id: d.idproducto, sales: 0, name: 'Prod'};
+                if (!acc[d.idproducto]) acc[d.idproducto] = { id: d.idproducto, sales: 0, name: 'Prod' };
                 acc[d.idproducto].sales += (d.precio * d.cantidad);
                 return acc;
             }, {});
-            const topProducts = Object.values(prodSales).sort((a,b) => b.sales - a.sales).slice(0,5);
+            const topProducts = Object.values(prodSales).sort((a, b) => b.sales - a.sales).slice(0, 5);
 
             // C. Métodos de Pago
             const payMap = { 1: 'Efectivo', 4: 'Tarjeta' };
             const paymentMethods = Object.values(payments.reduce((acc, p) => {
                 const name = payMap[p.idformadepago] || 'Otros';
-                if(!acc[name]) acc[name] = { name, total: 0 };
+                if (!acc[name]) acc[name] = { name, total: 0 };
                 acc[name].total += p.importe;
                 return acc;
-            }, {})).sort((a,b) => b.total - a.total);
+            }, {})).sort((a, b) => b.total - a.total);
 
             setDashboardData({ waiterRanking, topProducts, paymentMethods, totalSales });
 
@@ -247,21 +246,21 @@ const MonitorScreen = ({ navigation }) => {
     useFocusEffect(
         useCallback(() => {
             // Ejecutamos siempre que la pantalla recibe foco (o cambian dependencias)
-            fetchData(); 
+            fetchData();
 
             let interval;
             if (isLive && hasRestaurant) {
                 // Polling cada 15s solo mientras la pantalla esté enfocada
                 interval = setInterval(fetchData, 15000);
             }
-            
+
             // Cleanup: se ejecuta cuando la pantalla PIERDE EL FOCO o el componente se desmonta
             return () => {
                 if (interval) {
                     clearInterval(interval);
                 }
             };
-        }, [isLive, hasRestaurant, fetchData]) 
+        }, [isLive, hasRestaurant, fetchData])
     );
 
     const onRefresh = useCallback(() => {
@@ -294,7 +293,7 @@ const MonitorScreen = ({ navigation }) => {
             <SafeAreaView style={styles.container} edges={['top']}>
                 <StatusBar barStyle="light-content" backgroundColor="#0A0A0A" />
                 <LinearGradient colors={['#0A0A0A', '#151515']} style={styles.gradient} />
-                
+
                 <View style={styles.emptyStateContainer}>
                     <View style={styles.iconCircle}>
                         <MaterialCommunityIcons name="store-plus" size={64} color="#FDB813" />
@@ -303,8 +302,8 @@ const MonitorScreen = ({ navigation }) => {
                     <Text style={styles.emptyStateText}>
                         Tu cuenta está lista. Para ver tus ventas en tiempo real, necesitas activar un plan y conectar tu restaurante.
                     </Text>
-                    
-                    <TouchableOpacity 
+
+                    <TouchableOpacity
                         style={styles.actionButton}
                         onPress={() => navigation.navigate('Plans')}
                         activeOpacity={0.8}
@@ -329,7 +328,7 @@ const MonitorScreen = ({ navigation }) => {
         <SafeAreaView style={styles.container} edges={['top']}>
             <StatusBar barStyle="light-content" backgroundColor="#0A0A0A" />
             <LinearGradient colors={['#0A0A0A', '#151515']} style={styles.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} />
-            
+
             <AnimatedHeader totalSales={dashboardData.totalSales} isLive={isLive} />
 
             <FlatList
@@ -363,11 +362,11 @@ const MonitorScreen = ({ navigation }) => {
                                 <Text style={styles.infoCardTitle}>Top Productos</Text>
                             </View>
                             {dashboardData.topProducts.map((prod, idx) => (
-                                <DetailRow 
-                                    key={prod.id} 
-                                    label={prod.name} 
-                                    value={`$${prod.sales.toLocaleString()}`} 
-                                    isLast={idx === dashboardData.topProducts.length - 1} 
+                                <DetailRow
+                                    key={prod.id}
+                                    label={prod.name}
+                                    value={`$${prod.sales.toLocaleString()}`}
+                                    isLast={idx === dashboardData.topProducts.length - 1}
                                 />
                             ))}
                         </View>
@@ -379,12 +378,12 @@ const MonitorScreen = ({ navigation }) => {
                                 <Text style={styles.infoCardTitle}>Formas de Pago</Text>
                             </View>
                             {dashboardData.paymentMethods.map((method, idx) => (
-                                <DetailRow 
-                                    key={method.name} 
-                                    label={method.name} 
-                                    value={`$${method.total.toLocaleString()}`} 
-                                    isLast={idx === dashboardData.paymentMethods.length - 1} 
-                                    />
+                                <DetailRow
+                                    key={method.name}
+                                    label={method.name}
+                                    value={`$${method.total.toLocaleString()}`}
+                                    isLast={idx === dashboardData.paymentMethods.length - 1}
+                                />
                             ))}
                         </View>
                     </View>

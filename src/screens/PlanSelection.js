@@ -14,40 +14,32 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import api from '../services/api'; 
 
 const { width } = Dimensions.get('window');
-const CARD_WIDTH = width * 0.85;
-const CARD_SPACING = 20;
 
 // --- COMPONENTE: TARJETA DE PLAN ---
 const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
     const scaleAnim = useRef(new Animated.Value(0.95)).current;
     
-    // 1. Determinar precio según el ciclo
-    const price = billingCycle === 'annually' ? plan.price_annually : plan.price_monthly;
-    
-    // 2. Calcular precio mensual equivalente (para mostrar "X al mes")
-    const displayMonthlyPrice = billingCycle === 'annually' ? (price / 12) : price;
+    // CORRECCIÓN DE PRECIOS: Tu backend usa la propiedad 'price' de forma nativa.
+    // Creamos fallbacks para evitar que un valor undefined colapse la interfaz.
+    const basePrice = plan.price || 0;
+    const price = billingCycle === 'annually' ? (basePrice * 12 * 0.85) : basePrice; // Aplicamos el 15% si es anual
+    const displayMonthlyPrice = billingCycle === 'annually' ? (price / 12) : basePrice;
 
-    // 3. Calcular ahorro si es anual (comparado con pagar mensual x 12)
-    const yearlyCostIfMonthly = plan.price_monthly * 12;
-    const savingPercent = billingCycle === 'annually' 
-        ? Math.round(((yearlyCostIfMonthly - plan.price_annually) / yearlyCostIfMonthly) * 100) 
-        : 0;
-
-    // 4. Colores dinámicos según el plan (puedes ajustarlos o traerlos del backend si los agregas)
+    // Colores dinámicos según el plan
     const getGradient = (name) => {
-        if (name.includes('Manager')) return ['#10B981', '#059669']; // Verde
-        if (name.includes('Factura')) return ['#6366F1', '#4F46E5']; // Azul/Indigo
-        if (name.includes('Completo')) return ['#FDB813', '#F59E0B']; // Gold (Destacado)
-        return ['#333', '#111']; // Default
+        const planNameLower = name?.toLowerCase() || '';
+        if (planNameLower.includes('manager')) return ['#10B981', '#059669']; // Verde
+        if (planNameLower.includes('factura')) return ['#6366F1', '#4F46E5']; // Azul/Indigo
+        if (planNameLower.includes('completo') || planNameLower.includes('premium')) return ['#FDB813', '#F59E0B']; // Gold
+        return ['#222222', '#111111']; // Default
     };
 
     const gradientColors = getGradient(plan.name);
-    const isHighlighted = plan.isHighlighted || plan.name.includes('Completo');
+    const isHighlighted = plan.name?.toLowerCase().includes('completo') || plan.name?.toLowerCase().includes('premium');
 
     useEffect(() => {
         Animated.spring(scaleAnim, {
@@ -60,9 +52,25 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
     }, []);
 
     const handlePress = () => {
-        Haptics.selectionAsync();
-        onSelect(plan);
+        if (Platform.OS !== 'web') Haptics.selectionAsync();
+        onSelect(plan, price);
     };
+
+    // CORRECCIÓN Y BLINDAJE DE FEATURES: Nos aseguramos de que siempre sea un array iterable
+    let parsedFeatures = [];
+    if (plan.features) {
+        try {
+            parsedFeatures = typeof plan.features === 'string' ? JSON.parse(plan.features) : plan.features;
+        } catch (e) {
+            console.log("Error parseando features:", e);
+            parsedFeatures = [];
+        }
+    }
+    
+    // Aseguramos que sea un array final
+    if (!Array.isArray(parsedFeatures)) {
+        parsedFeatures = [];
+    }
 
     return (
         <Animated.View style={[styles.cardContainer, { transform: [{ scale: scaleAnim }] }]}>
@@ -79,9 +87,9 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
                 >
                     {/* Header: Nombre y Badge */}
                     <View style={styles.cardHeader}>
-                        <View>
-                            <Text style={styles.planName}>{plan.name}</Text>
-                            <Text style={styles.planTagline}>{plan.tagline}</Text>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                            <Text style={styles.planName}>{plan.name || 'Plan Sencillo'}</Text>
+                            <Text style={styles.planTagline}>{plan.tagline || 'Ideal para iniciar'}</Text>
                         </View>
                         {isHighlighted && (
                             <View style={styles.popularBadge}>
@@ -94,39 +102,37 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
                     {/* Precio */}
                     <View style={styles.priceContainer}>
                         <Text style={styles.currency}>$</Text>
-                        <Text style={styles.price}>{displayMonthlyPrice.toFixed(0)}</Text>
+                        <Text style={styles.price}>{Number(displayMonthlyPrice).toFixed(0)}</Text>
                         <Text style={styles.period}>/mes</Text>
                     </View>
                     
                     {billingCycle === 'annually' && (
                         <View style={styles.billingInfoContainer}>
                             <Text style={styles.billingInfoText}>
-                                Facturado ${price.toLocaleString()} al año
+                                Facturado ${Number(price).toLocaleString(undefined, {maximumFractionDigits: 0})} al año
                             </Text>
-                            {savingPercent > 0 && (
-                                <View style={styles.savingBadge}>
-                                    <Text style={styles.savingText}>Ahorra {savingPercent}%</Text>
-                                </View>
-                            )}
+                            <View style={styles.savingBadge}>
+                                <Text style={styles.savingText}>Ahorra 15%</Text>
+                            </View>
                         </View>
                     )}
 
                     {/* Lista de Features */}
                     <View style={styles.featuresContainer}>
-                        {/* Timbres (Feature especial) */}
+                        {/* Timbres */}
                         <View style={styles.featureRow}>
                             <MaterialCommunityIcons name="ticket-confirmation" size={20} color="rgba(255,255,255,0.9)" />
                             <Text style={styles.featureText}>
-                                {plan.timbres > 0 ? `${plan.timbres} Timbres incluidos` : 'Sin facturación'}
+                                {plan.timbres_allocated || plan.timbres ? `${plan.timbres_allocated || plan.timbres} Timbres incluidos` : 'Acceso completo al sistema'}
                             </Text>
                         </View>
 
-                        {/* Features dinámicos del JSON */}
-                        {plan.features && plan.features.map((feature, i) => (
+                        {/* Features dinámicos validados */}
+                        {parsedFeatures.map((feature, i) => (
                             <View key={i} style={styles.featureRow}>
                                 <Feather name="check" size={18} color="rgba(255,255,255,0.9)" />
                                 <Text style={styles.featureText}>
-                                    {typeof feature === 'string' ? feature : feature.text}
+                                    {typeof feature === 'string' ? feature : (feature.text || JSON.stringify(feature))}
                                 </Text>
                             </View>
                         ))}
@@ -149,10 +155,9 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
 const PlanSelectionScreen = ({ navigation }) => {
     const [plans, setPlans] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [billingCycle, setBillingCycle] = useState('monthly'); // 'monthly' | 'annually'
+    const [billingCycle, setBillingCycle] = useState('monthly'); 
     const [error, setError] = useState(null);
 
-    // Cargar planes al montar
     useEffect(() => {
         fetchPlans();
     }, []);
@@ -161,40 +166,38 @@ const PlanSelectionScreen = ({ navigation }) => {
         try {
             setLoading(true);
             setError(null);
-            // Usamos el endpoint que ya existe en api.js o llamamos directo
+            
             const response = await api.get('/payments/plans');
             
-            if (response.data.success) {
-                // Ordenamos: primero los destacados, luego por precio
-                const sortedPlans = response.data.plans.sort((a, b) => a.price_monthly - b.price_monthly);
+            // Validamos la estructura del response que expone el microservicio
+            if (response.data) {
+                const plansArray = Array.isArray(response.data) ? response.data : (response.data.plans || []);
+                const sortedPlans = plansArray.sort((a, b) => (a.price || 0) - (b.price || 0));
                 setPlans(sortedPlans);
             } else {
                 throw new Error('Formato de respuesta inválido');
             }
         } catch (err) {
             console.error('[PlansScreen] Error:', err);
-            setError('No pudimos cargar los planes. Revisa tu conexión.');
+            setError('No pudimos cargar los planes disponibles. Revisa tu conexión.');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleSelectPlan = (plan) => {
-        // Preparamos el objeto para la siguiente pantalla (Checkout)
+    const handleSelectPlan = (plan, calculatedPrice) => {
         const selectedData = {
             planId: plan.id,
             name: plan.name,
-            price: billingCycle === 'annually' ? plan.price_annually : plan.price_monthly,
-            period: billingCycle, // 'monthly' o 'annually'
+            price: calculatedPrice,
+            period: billingCycle, 
             features: plan.features,
-            timbres: plan.timbres
+            timbres: plan.timbres_allocated || plan.timbres || 0
         };
 
-        // Navegar al Checkout (PaymentGatewayScreen)
         navigation.navigate('Payment', { selectedPlan: selectedData });
     };
 
-    // --- RENDERIZADO DE CARGA ---
     if (loading) {
         return (
             <View style={styles.loadingContainer}>
@@ -205,7 +208,6 @@ const PlanSelectionScreen = ({ navigation }) => {
         );
     }
 
-    // --- RENDERIZADO PRINCIPAL ---
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#000" />
@@ -227,17 +229,16 @@ const PlanSelectionScreen = ({ navigation }) => {
                 <View style={styles.toggleWrapper}>
                     <TouchableOpacity 
                         style={[styles.toggleOption, billingCycle === 'monthly' && styles.toggleActive]}
-                        onPress={() => { Haptics.selectionAsync(); setBillingCycle('monthly'); }}
+                        onPress={() => { if(Platform.OS !== 'web') Haptics.selectionAsync(); setBillingCycle('monthly'); }}
                     >
                         <Text style={[styles.toggleText, billingCycle === 'monthly' && styles.toggleTextActive]}>Mensual</Text>
                     </TouchableOpacity>
                     
                     <TouchableOpacity 
                         style={[styles.toggleOption, billingCycle === 'annually' && styles.toggleActive]}
-                        onPress={() => { Haptics.selectionAsync(); setBillingCycle('annually'); }}
+                        onPress={() => { if(Platform.OS !== 'web') Haptics.selectionAsync(); setBillingCycle('annually'); }}
                     >
                         <Text style={[styles.toggleText, billingCycle === 'annually' && styles.toggleTextActive]}>Anual</Text>
-                        {/* Badge de Ahorro en el Toggle */}
                         <View style={styles.toggleBadge}>
                             <Text style={styles.toggleBadgeText}>-15%</Text>
                         </View>
@@ -245,11 +246,11 @@ const PlanSelectionScreen = ({ navigation }) => {
                 </View>
             </View>
 
-            {/* Lista de Planes (Scroll Horizontal) */}
-            {error ? (
+            {/* Lista de Planes */}
+            {error || plans.length === 0 ? (
                 <View style={styles.errorContainer}>
                     <Feather name="wifi-off" size={48} color="#666" />
-                    <Text style={styles.errorText}>{error}</Text>
+                    <Text style={styles.errorText}>{error || 'No hay planes configurados en este momento.'}</Text>
                     <TouchableOpacity style={styles.retryButton} onPress={fetchPlans}>
                         <Text style={styles.retryText}>Reintentar</Text>
                     </TouchableOpacity>
@@ -259,10 +260,9 @@ const PlanSelectionScreen = ({ navigation }) => {
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Renderizamos las tarjetas en vertical para móviles, es mejor UX que horizontal si son pocas */}
                     {plans.map((plan, index) => (
                         <PlanCard 
-                            key={plan.id} 
+                            key={plan.id || index} 
                             plan={plan} 
                             billingCycle={billingCycle} 
                             onSelect={handleSelectPlan}
@@ -298,8 +298,6 @@ const styles = StyleSheet.create({
         color: '#888',
         marginTop: 10,
     },
-    
-    // Header
     header: {
         paddingHorizontal: 24,
         paddingTop: 10,
@@ -325,8 +323,6 @@ const styles = StyleSheet.create({
         color: '#A0A0A0',
         lineHeight: 24,
     },
-
-    // Toggle
     toggleContainer: {
         alignItems: 'center',
         marginBottom: 24,
@@ -369,15 +365,12 @@ const styles = StyleSheet.create({
         fontSize: 10,
         fontWeight: 'bold',
     },
-
-    // Scroll
     scrollContent: {
         paddingHorizontal: 24,
         paddingBottom: 40,
-        alignItems: 'center', // Centrar tarjetas
+        width: '100%',
+        alignItems: 'center',
     },
-
-    // Tarjetas
     cardContainer: {
         width: '100%',
         marginBottom: 24,
@@ -401,8 +394,6 @@ const styles = StyleSheet.create({
         padding: 24,
         minHeight: 200,
     },
-    
-    // Contenido Tarjeta
     cardHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
@@ -433,7 +424,6 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         color: '#000',
     },
-
     priceContainer: {
         flexDirection: 'row',
         alignItems: 'baseline',
@@ -456,7 +446,6 @@ const styles = StyleSheet.create({
         color: 'rgba(255,255,255,0.7)',
         marginLeft: 4,
     },
-
     billingInfoContainer: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -478,8 +467,6 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: 'bold',
     },
-
-    // Features
     featuresContainer: {
         borderTopWidth: 1,
         borderTopColor: 'rgba(255,255,255,0.2)',
@@ -497,8 +484,6 @@ const styles = StyleSheet.create({
         fontSize: 15,
         flex: 1,
     },
-
-    // Botón dentro de la tarjeta
     ctaButton: {
         backgroundColor: '#FFF',
         paddingVertical: 14,
@@ -509,8 +494,6 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: 'bold',
     },
-
-    // Footer General
     footerNote: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -522,8 +505,6 @@ const styles = StyleSheet.create({
         color: '#FFF',
         fontSize: 12,
     },
-
-    // Error State
     errorContainer: {
         flex: 1,
         justifyContent: 'center',

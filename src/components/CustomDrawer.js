@@ -15,7 +15,7 @@ import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// --- IMPORTACIONES REANIMATED V3 (CORREGIDAS) ---
+// --- IMPORTACIONES REANIMATED V3 ---
 import Animated, { 
     useAnimatedStyle, 
     interpolate, 
@@ -28,36 +28,36 @@ const CustomDrawer = (props) => {
     const { user, logout } = useAuth();
     const insets = useSafeAreaInsets();
     
-    // Extraemos el progreso de la animación del Drawer (viene en las props)
     const { progress } = props;
 
     // --- LÓGICA DE ANIMACIÓN V3 ---
-    // Esto mueve los items del menú suavemente de izquierda a derecha al abrir
     const animatedMenuStyles = useAnimatedStyle(() => {
         const translateX = interpolate(
             progress.value, 
             [0, 1], 
-            [-30, 0], // Se desliza 30px desde la izquierda
+            [-30, 0], 
             Extrapolation.CLAMP
         );
 
         return {
             transform: [{ translateX }],
-            opacity: progress.value, // Aparece con opacidad
+            opacity: progress.value,
         };
     });
 
     const handleLogout = async () => {
         await logout();
-        // La navegación se maneja automáticamente en AppNavigator
     };
 
-    // Datos del usuario con Fallbacks seguros
-    const restaurantName = user?.restaurants?.[0]?.name || 'Mi Restaurante';
-    const userName = user?.name || 'Administrador';
+    // --- CORRECCIÓN DE EXTRAECCIÓN DE DATOS (HÍBRIDO LOGIN / REGISTRO) ---
+    // Evaluamos el nombre del negocio tanto si viene estructurado del perfil como si viene plano del register
+    const restaurantName = user?.restaurants?.[0]?.name || user?.restaurantName || 'Mi Restaurante';
+    const userName = user?.profile?.name || user?.name || 'Administrador';
     
-    // Lógica para el badge del plan
-    const planName = user?.plan ? 'Premium' : 'Free Trial';
+    // Lógica inteligente para el badge del plan
+    const userPlanRaw = user?.plan?.name || user?.plan;
+    const isPremium = userPlanRaw && userPlanRaw !== 'Sin Plan Activo' && userPlanRaw !== 'Free Trial';
+    const planName = isPremium ? 'Premium' : 'Free Trial';
 
     return (
         <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -101,7 +101,6 @@ const CustomDrawer = (props) => {
                 </View>
 
                 {/* --- LISTA DE NAVEGACIÓN ANIMADA --- */}
-                {/* Usamos Animated.View para aplicar el estilo de Reanimated 3 */}
                 <Animated.View style={[styles.menuContainer, animatedMenuStyles]}>
                     <DrawerItemList {...props} />
                 </Animated.View>
@@ -112,7 +111,6 @@ const CustomDrawer = (props) => {
             <View style={[styles.footer, { paddingBottom: insets.bottom + 20 }]}>
                 <View style={styles.divider} />
                 
-                {/* Botón Fake de Configuración (Visual) */}
                 <TouchableOpacity onPress={() => props.navigation.navigate('Settings')} style={styles.footerItem}>
                     <Feather name="settings" size={20} color="#888" />
                     <Text style={styles.footerText}>Configuración</Text>

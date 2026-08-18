@@ -340,36 +340,18 @@ const SettingsScreen = () => {
                     {/* Profile Header */}
                     <ProfileHeader user={uiUser} />
 
-                    {/* Quick Actions */}
-                    <QuickActions />
-
                     {/* Account Settings */}
                     <SettingsSection 
                         title="CUENTA" 
                         subtitle="Gestiona tu información personal"
-                        delay={300}
+                        delay={200}
                     >
                         <SettingsRow 
-                            icon="user" 
-                            label="Editar Perfil" 
-                            description="Actualiza tu información personal y avatar"
-                            onPress={() => navigation.navigate('EditProfile')}
-                        />
-                        <View style={styles.divider} />
-                        <SettingsRow 
-                            icon="shield" 
-                            label="Seguridad y Privacidad" 
-                            description="Contraseña, autenticación de dos factores"
-                            onPress={() => navigation.navigate('Security')}
-                            badgeText="2FA"
-                            badgeColor="#22C55E"
-                        />
-                        <View style={styles.divider} />
-                        <SettingsRow 
-                            icon="credit-card" 
-                            label="Facturación e Historial" 
-                            description="Gestiona suscripciones y métodos de pago"
-                            onPress={() => navigation.navigate('Billing')}
+                            icon="key" 
+                            label="Cambiar Contraseña" 
+                            description="Actualiza tu contraseña de acceso"
+                            onPress={() => navigation.navigate('ChangePassword')}
+                            iconColor="#F59E0B"
                         />
                         <View style={styles.divider} />
                         <SettingsRow 
@@ -381,21 +363,26 @@ const SettingsScreen = () => {
                             onSwitchChange={setBiometric}
                             iconColor="#8B5CF6"
                         />
+                        <View style={styles.divider} />
+                        <SettingsRow 
+                            icon="credit-card" 
+                            label="Mi Suscripción" 
+                            description="Gestiona tu plan y métodos de pago"
+                            onPress={() => navigation.navigate('Plans')}
+                        />
                     </SettingsSection>
 
                     {/* App Settings */}
                     <SettingsSection 
                         title="APLICACIÓN" 
                         subtitle="Personaliza tu experiencia"
-                        delay={400}
+                        delay={300}
                     >
                         <SettingsRow 
                             icon="bell" 
                             label="Notificaciones" 
                             description="Gestiona alertas y recordatorios"
-                            hasSwitch={true}
-                            switchValue={notifications}
-                            onSwitchChange={setNotifications}
+                            onPress={() => navigation.navigate('NotificationSettings')}
                             iconColor="#3B82F6"
                         />
                         <View style={styles.divider} />
@@ -408,89 +395,35 @@ const SettingsScreen = () => {
                             onSwitchChange={setDarkMode}
                             iconColor="#8B5CF6"
                         />
-                        <View style={styles.divider} />
-                        <SettingsRow 
-                            icon="globe" 
-                            label="Idioma y Región" 
-                            description="Español (México)"
-                            onPress={() => navigation.navigate('Language')}
-                            iconColor="#F59E0B"
-                        />
-                        <View style={styles.divider} />
-                        <SettingsRow 
-                            icon="database" 
-                            label="Almacenamiento" 
-                            description="Gestiona el espacio utilizado (2.3 GB)"
-                            onPress={() => navigation.navigate('Storage')}
-                            iconColor="#22C55E"
-                        />
-                    </SettingsSection>
-
-                    {/* Business Settings */}
-                    <SettingsSection 
-                        title="NEGOCIO" 
-                        subtitle="Configuración empresarial"
-                        delay={500}
-                    >
-                        <SettingsRow 
-                            icon="briefcase" 
-                            label="Información del Negocio" 
-                            description="Detalles, horarios y configuración"
-                            onPress={() => navigation.navigate('BusinessInfo')}
-                        />
-                        <View style={styles.divider} />
-                        <SettingsRow 
-                            icon="users" 
-                            label="Gestión de Usuarios" 
-                            description="Administra empleados y permisos"
-                            onPress={() => navigation.navigate('UserManagement')}
-                            badgeText="3 usuarios"
-                            badgeColor="#3B82F6"
-                        />
-                        <View style={styles.divider} />
-                        <SettingsRow 
-                            icon="settings" 
-                            label="Configuración POS" 
-                            description="Impresoras, cajón, periféricos"
-                            onPress={() => navigation.navigate('POSSettings')}
-                        />
                     </SettingsSection>
 
                     {/* Support */}
                     <SettingsSection 
                         title="SOPORTE" 
                         subtitle="Ayuda y asistencia técnica"
-                        delay={600}
+                        delay={400}
                     >
                         <SettingsRow 
                             icon="help-circle" 
                             label="Centro de Ayuda" 
                             description="Guías, tutoriales y preguntas frecuentes"
-                            onPress={() => navigation.navigate('HelpCenter')}
+                            onPress={() => navigation.navigate('Help')}
                             iconColor="#22C55E"
                         />
                         <View style={styles.divider} />
                         <SettingsRow 
                             icon="message-circle" 
                             label="Contactar Soporte" 
-                            description="Chat en vivo con nuestro equipo"
+                            description="Envía un mensaje a nuestro equipo"
                             onPress={() => navigation.navigate('Contact')}
                             iconColor="#3B82F6"
                         />
                         <View style={styles.divider} />
                         <SettingsRow 
-                            icon="star" 
-                            label="Calificar App" 
-                            description="Ayúdanos a mejorar con tu opinión"
-                            onPress={() => console.log('Abriendo store review...')}
-                            iconColor="#F59E0B"
-                        />
-                        <View style={styles.divider} />
-                        <SettingsRow 
                             icon="info" 
                             label="Acerca de" 
-                            description="Versión 2.1.0 • Términos y privacidad"
-                            onPress={() => navigation.navigate('About')}
+                            description="NextManager v1.0.0"
+                            onPress={() => Alert.alert('NextManager', 'Versión 1.0.0\nDesarrollado con ❤️ en México\n\n© 2026 NextManager')}
                             iconColor="#8B5CF6"
                         />
                     </SettingsSection>
@@ -499,7 +432,7 @@ const SettingsScreen = () => {
                     <SettingsSection 
                         title="ZONA PELIGROSA" 
                         subtitle="Acciones irreversibles"
-                        delay={700}
+                        delay={500}
                     >
                         <SettingsRow 
                             icon="log-out" 
@@ -508,20 +441,12 @@ const SettingsScreen = () => {
                             onPress={handleLogout}
                             isDestructive={true}
                         />
-                        <View style={styles.divider} />
-                        <SettingsRow 
-                            icon="trash-2" 
-                            label="Eliminar Cuenta" 
-                            description="Eliminar permanentemente todos los datos"
-                            onPress={handleDeleteAccount}
-                            isDestructive={true}
-                        />
                     </SettingsSection>
 
                     {/* Footer */}
                     <View style={styles.footer}>
                         <Text style={styles.footerText}>
-                            El Sazón POS v2.1.0
+                            NextManager v1.0.0
                         </Text>
                         <Text style={styles.footerSubtext}>
                             Desarrollado con ❤️ en México

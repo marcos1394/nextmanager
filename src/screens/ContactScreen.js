@@ -19,7 +19,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import { useAuth } from '../hooks/useAuth'; // Para saber si el usuario está logueado
+import { useAuth } from '../context/AuthContext';
 import { sendContactForm } from '../services/api';
 const { width } = Dimensions.get('window');
 

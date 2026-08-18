@@ -1,5 +1,5 @@
 // screens/LogbookScreen.js
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
     View,
     Text,
@@ -20,7 +20,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
-import { useAuth } from '../hooks/useAuth'; // Para obtener el restaurantId
+import { useAuth } from '../context/AuthContext';
 import api from '../services/api'; // Tu cliente de API (axios)
 
 const { width, height } = Dimensions.get('window');
