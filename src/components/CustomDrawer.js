@@ -8,7 +8,8 @@ import {
 } from 'react-native';
 import {
     DrawerContentScrollView,
-    DrawerItemList
+    DrawerItemList,
+    useDrawerProgress
 } from '@react-navigation/drawer';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
@@ -28,12 +29,13 @@ const CustomDrawer = (props) => {
     const { user, logout } = useAuth();
     const insets = useSafeAreaInsets();
     
-    const { progress } = props;
+    const progress = useDrawerProgress();
 
     // --- LÓGICA DE ANIMACIÓN V3 ---
     const animatedMenuStyles = useAnimatedStyle(() => {
+        const currentProgress = typeof progress?.value === 'number' ? progress.value : 1;
         const translateX = interpolate(
-            progress.value, 
+            currentProgress, 
             [0, 1], 
             [-30, 0], 
             Extrapolation.CLAMP
@@ -41,7 +43,7 @@ const CustomDrawer = (props) => {
 
         return {
             transform: [{ translateX }],
-            opacity: progress.value,
+            opacity: currentProgress,
         };
     });
 
