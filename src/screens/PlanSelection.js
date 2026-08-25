@@ -10,7 +10,8 @@ import {
     SafeAreaView,
     StatusBar,
     ActivityIndicator,
-    Alert
+    Alert,
+    Platform
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -23,23 +24,30 @@ const { width } = Dimensions.get('window');
 const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
     const scaleAnim = useRef(new Animated.Value(0.95)).current;
     
-    // CORRECCIÓN DE PRECIOS: Tu backend usa la propiedad 'price' de forma nativa.
-    // Creamos fallbacks para evitar que un valor undefined colapse la interfaz.
-    const basePrice = plan.price || 0;
-    const price = billingCycle === 'annually' ? (basePrice * 12 * 0.85) : basePrice; // Aplicamos el 15% si es anual
-    const displayMonthlyPrice = billingCycle === 'annually' ? (price / 12) : basePrice;
+    // Cálculo de Precios Robusto
+    const basePrice = Number(plan.price_monthly || plan.price || 0);
+    const price = billingCycle === 'annually' 
+        ? (plan.price_annually ? Number(plan.price_annually) : Math.round(basePrice * 12 * 0.83)) 
+        : basePrice;
+    const displayMonthlyPrice = billingCycle === 'annually' ? Math.round(price / 12) : basePrice;
 
     // Colores dinámicos según el plan
     const getGradient = (name) => {
         const planNameLower = name?.toLowerCase() || '';
-        if (planNameLower.includes('manager')) return ['#10B981', '#059669']; // Verde
-        if (planNameLower.includes('factura')) return ['#6366F1', '#4F46E5']; // Azul/Indigo
-        if (planNameLower.includes('completo') || planNameLower.includes('premium')) return ['#FDB813', '#F59E0B']; // Gold
-        return ['#222222', '#111111']; // Default
+        if (planNameLower.includes('paquete') || planNameLower.includes('nextech') || planNameLower.includes('combo')) {
+            return ['#D97706', '#92400E']; // Gold / Amber
+        }
+        if (planNameLower.includes('manager')) {
+            return ['#059669', '#065F46']; // Emerald Green
+        }
+        if (planNameLower.includes('factura')) {
+            return ['#4F46E5', '#3730A3']; // Indigo
+        }
+        return ['#27272A', '#18181B']; // Default Dark
     };
 
     const gradientColors = getGradient(plan.name);
-    const isHighlighted = plan.name?.toLowerCase().includes('completo') || plan.name?.toLowerCase().includes('premium');
+    const isHighlighted = plan.isHighlighted || plan.name?.toLowerCase().includes('pro') || plan.name?.toLowerCase().includes('paquete');
 
     useEffect(() => {
         Animated.spring(scaleAnim, {
@@ -47,7 +55,7 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
             tension: 50,
             friction: 7,
             useNativeDriver: true,
-            delay: index * 100
+            delay: index * 80
         }).start();
     }, []);
 
@@ -56,7 +64,7 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
         onSelect(plan, price);
     };
 
-    // CORRECCIÓN Y BLINDAJE DE FEATURES: Nos aseguramos de que siempre sea un array iterable
+    // Parser de Features robusto
     let parsedFeatures = [];
     if (plan.features) {
         try {
@@ -66,8 +74,6 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
             parsedFeatures = [];
         }
     }
-    
-    // Aseguramos que sea un array final
     if (!Array.isArray(parsedFeatures)) {
         parsedFeatures = [];
     }
@@ -89,12 +95,14 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
                     <View style={styles.cardHeader}>
                         <View style={{ flex: 1, paddingRight: 8 }}>
                             <Text style={styles.planName}>{plan.name || 'Plan Sencillo'}</Text>
-                            <Text style={styles.planTagline}>{plan.tagline || 'Ideal para iniciar'}</Text>
+                            <Text style={styles.planTagline}>{plan.tagline || 'Ideal para tu negocio'}</Text>
                         </View>
                         {isHighlighted && (
                             <View style={styles.popularBadge}>
                                 <Feather name="star" size={12} color="#000" />
-                                <Text style={styles.popularText}>POPULAR</Text>
+                                <Text style={styles.popularText}>
+                                    {plan.name?.toLowerCase().includes('paquete') ? 'COMBO' : 'RECOMENDADO'}
+                                </Text>
                             </View>
                         )}
                     </View>
@@ -102,46 +110,54 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
                     {/* Precio */}
                     <View style={styles.priceContainer}>
                         <Text style={styles.currency}>$</Text>
-                        <Text style={styles.price}>{Number(displayMonthlyPrice).toFixed(0)}</Text>
+                        <Text style={styles.price}>{Number(displayMonthlyPrice).toLocaleString('es-MX', { maximumFractionDigits: 0 })}</Text>
                         <Text style={styles.period}>/mes</Text>
                     </View>
                     
-                    {billingCycle === 'annually' && (
+                    {billingCycle === 'annually' ? (
                         <View style={styles.billingInfoContainer}>
                             <Text style={styles.billingInfoText}>
-                                Facturado ${Number(price).toLocaleString(undefined, {maximumFractionDigits: 0})} al año
+                                Facturado ${Number(price).toLocaleString('es-MX', { maximumFractionDigits: 0 })} al año
                             </Text>
                             <View style={styles.savingBadge}>
-                                <Text style={styles.savingText}>Ahorra 15%</Text>
+                                <Text style={styles.savingText}>Ahorra 17%</Text>
                             </View>
+                        </View>
+                    ) : (
+                        <View style={styles.billingInfoContainer}>
+                            <Text style={styles.billingInfoText}>
+                                Facturación mensual recurrente
+                            </Text>
                         </View>
                     )}
 
+                    {/* Descripción Corta */}
+                    {plan.description ? (
+                        <Text style={styles.planDescription} numberOfLines={2}>
+                            {plan.description}
+                        </Text>
+                    ) : null}
+
                     {/* Lista de Features */}
                     <View style={styles.featuresContainer}>
-                        {/* Timbres */}
-                        <View style={styles.featureRow}>
-                            <MaterialCommunityIcons name="ticket-confirmation" size={20} color="rgba(255,255,255,0.9)" />
-                            <Text style={styles.featureText}>
-                                {plan.timbres_allocated || plan.timbres ? `${plan.timbres_allocated || plan.timbres} Timbres incluidos` : 'Acceso completo al sistema'}
-                            </Text>
-                        </View>
-
                         {/* Features dinámicos validados */}
-                        {parsedFeatures.map((feature, i) => (
-                            <View key={i} style={styles.featureRow}>
-                                <Feather name="check" size={18} color="rgba(255,255,255,0.9)" />
-                                <Text style={styles.featureText}>
-                                    {typeof feature === 'string' ? feature : (feature.text || JSON.stringify(feature))}
-                                </Text>
-                            </View>
-                        ))}
+                        {parsedFeatures.map((feature, i) => {
+                            const featureText = typeof feature === 'string' ? feature : (feature.text || '');
+                            const featureIcon = typeof feature === 'object' && feature.icon ? feature.icon : 'check';
+                            
+                            return (
+                                <View key={i} style={styles.featureRow}>
+                                    <Feather name={featureIcon === 'ticket' ? 'check' : (featureIcon === 'infinity' ? 'zap' : 'check')} size={16} color="#FFF" />
+                                    <Text style={styles.featureText}>{featureText}</Text>
+                                </View>
+                            );
+                        })}
                     </View>
 
                     {/* Botón CTA */}
                     <View style={styles.ctaButton}>
-                        <Text style={[styles.ctaText, { color: gradientColors[1] }]}>
-                            Seleccionar Plan
+                        <Text style={[styles.ctaText, { color: gradientColors[0] }]}>
+                            {plan.name?.toLowerCase().includes('paquete') ? 'Contratar Paquete Pro' : 'Seleccionar Plan'}
                         </Text>
                     </View>
 
@@ -154,6 +170,8 @@ const PlanCard = ({ plan, billingCycle, onSelect, index }) => {
 // --- PANTALLA PRINCIPAL ---
 const PlanSelectionScreen = ({ navigation }) => {
     const [plans, setPlans] = useState([]);
+    const [filteredPlans, setFilteredPlans] = useState([]);
+    const [selectedCategory, setSelectedCategory] = useState('all'); // 'all', 'nextfactura', 'nextmanager', 'combo'
     const [loading, setLoading] = useState(true);
     const [billingCycle, setBillingCycle] = useState('monthly'); 
     const [error, setError] = useState(null);
@@ -162,6 +180,21 @@ const PlanSelectionScreen = ({ navigation }) => {
         fetchPlans();
     }, []);
 
+    useEffect(() => {
+        if (selectedCategory === 'all') {
+            setFilteredPlans(plans);
+        } else {
+            setFilteredPlans(plans.filter(p => {
+                const cat = p.category?.toLowerCase() || '';
+                const name = p.name?.toLowerCase() || '';
+                if (selectedCategory === 'nextfactura') return cat === 'nextfactura' || name.includes('factura');
+                if (selectedCategory === 'nextmanager') return cat === 'nextmanager' || (name.includes('manager') && !name.includes('nextech'));
+                if (selectedCategory === 'combo') return cat === 'combo' || name.includes('paquete') || name.includes('nextech');
+                return true;
+            }));
+        }
+    }, [selectedCategory, plans]);
+
     const fetchPlans = async () => {
         try {
             setLoading(true);
@@ -169,11 +202,10 @@ const PlanSelectionScreen = ({ navigation }) => {
             
             const response = await api.get('/payments/plans');
             
-            // Validamos la estructura del response que expone el microservicio
             if (response.data) {
                 const plansArray = Array.isArray(response.data) ? response.data : (response.data.plans || []);
-                const sortedPlans = plansArray.sort((a, b) => (a.price || 0) - (b.price || 0));
-                setPlans(sortedPlans);
+                setPlans(plansArray);
+                setFilteredPlans(plansArray);
             } else {
                 throw new Error('Formato de respuesta inválido');
             }
@@ -220,11 +252,11 @@ const PlanSelectionScreen = ({ navigation }) => {
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>Elige tu Plan</Text>
                 <Text style={styles.headerSubtitle}>
-                    Potencia tu restaurante con las herramientas adecuadas.
+                    Potencia tu restaurante con facturación y control operativo en tiempo real.
                 </Text>
             </View>
 
-            {/* Selector de Ciclo (Mensual/Anual) */}
+            {/* Selector de Ciclo (Mensual / Anual -17%) */}
             <View style={styles.toggleContainer}>
                 <View style={styles.toggleWrapper}>
                     <TouchableOpacity 
@@ -240,17 +272,50 @@ const PlanSelectionScreen = ({ navigation }) => {
                     >
                         <Text style={[styles.toggleText, billingCycle === 'annually' && styles.toggleTextActive]}>Anual</Text>
                         <View style={styles.toggleBadge}>
-                            <Text style={styles.toggleBadgeText}>-15%</Text>
+                            <Text style={styles.toggleBadgeText}>-17%</Text>
                         </View>
                     </TouchableOpacity>
                 </View>
             </View>
 
+            {/* Filtros de Categoría */}
+            <View style={styles.categoryFilterContainer}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryScroll}>
+                    <TouchableOpacity 
+                        style={[styles.categoryChip, selectedCategory === 'all' && styles.categoryChipActive]}
+                        onPress={() => setSelectedCategory('all')}
+                    >
+                        <Text style={[styles.categoryChipText, selectedCategory === 'all' && styles.categoryChipTextActive]}>Todos</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity 
+                        style={[styles.categoryChip, selectedCategory === 'nextfactura' && styles.categoryChipActiveFactura]}
+                        onPress={() => setSelectedCategory('nextfactura')}
+                    >
+                        <Text style={[styles.categoryChipText, selectedCategory === 'nextfactura' && styles.categoryChipTextActive]}>NextFactura</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity 
+                        style={[styles.categoryChip, selectedCategory === 'nextmanager' && styles.categoryChipActiveManager]}
+                        onPress={() => setSelectedCategory('nextmanager')}
+                    >
+                        <Text style={[styles.categoryChipText, selectedCategory === 'nextmanager' && styles.categoryChipTextActive]}>NextManager</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity 
+                        style={[styles.categoryChip, selectedCategory === 'combo' && styles.categoryChipActiveCombo]}
+                        onPress={() => setSelectedCategory('combo')}
+                    >
+                        <Text style={[styles.categoryChipText, selectedCategory === 'combo' && styles.categoryChipTextActive]}>Paquete Pro</Text>
+                    </TouchableOpacity>
+                </ScrollView>
+            </View>
+
             {/* Lista de Planes */}
-            {error || plans.length === 0 ? (
+            {error || filteredPlans.length === 0 ? (
                 <View style={styles.errorContainer}>
                     <Feather name="wifi-off" size={48} color="#666" />
-                    <Text style={styles.errorText}>{error || 'No hay planes configurados en este momento.'}</Text>
+                    <Text style={styles.errorText}>{error || 'No hay planes disponibles en esta categoría.'}</Text>
                     <TouchableOpacity style={styles.retryButton} onPress={fetchPlans}>
                         <Text style={styles.retryText}>Reintentar</Text>
                     </TouchableOpacity>
@@ -260,7 +325,7 @@ const PlanSelectionScreen = ({ navigation }) => {
                     contentContainerStyle={styles.scrollContent}
                     showsVerticalScrollIndicator={false}
                 >
-                    {plans.map((plan, index) => (
+                    {filteredPlans.map((plan, index) => (
                         <PlanCard 
                             key={plan.id || index} 
                             plan={plan} 
@@ -272,7 +337,7 @@ const PlanSelectionScreen = ({ navigation }) => {
                     
                     <View style={styles.footerNote}>
                         <Feather name="lock" size={14} color="#666" />
-                        <Text style={styles.footerText}>Pagos seguros procesados por MercadoPago</Text>
+                        <Text style={styles.footerText}>Pagos seguros encriptados procesados por MercadoPago</Text>
                     </View>
                 </ScrollView>
             )}
@@ -301,10 +366,10 @@ const styles = StyleSheet.create({
     header: {
         paddingHorizontal: 24,
         paddingTop: 10,
-        paddingBottom: 20,
+        paddingBottom: 16,
     },
     backButton: {
-        marginBottom: 16,
+        marginBottom: 12,
         width: 40,
         height: 40,
         borderRadius: 20,
@@ -313,19 +378,19 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     headerTitle: {
-        fontSize: 32,
+        fontSize: 28,
         fontWeight: 'bold',
         color: '#FFF',
-        marginBottom: 8,
+        marginBottom: 4,
     },
     headerSubtitle: {
-        fontSize: 16,
+        fontSize: 14,
         color: '#A0A0A0',
-        lineHeight: 24,
+        lineHeight: 20,
     },
     toggleContainer: {
         alignItems: 'center',
-        marginBottom: 24,
+        marginBottom: 16,
     },
     toggleWrapper: {
         flexDirection: 'row',
@@ -336,9 +401,9 @@ const styles = StyleSheet.create({
         borderColor: '#333',
     },
     toggleOption: {
-        paddingVertical: 10,
-        paddingHorizontal: 32,
-        borderRadius: 26,
+        paddingVertical: 8,
+        paddingHorizontal: 28,
+        borderRadius: 24,
         flexDirection: 'row',
         alignItems: 'center',
     },
@@ -358,12 +423,51 @@ const styles = StyleSheet.create({
         paddingHorizontal: 6,
         paddingVertical: 2,
         borderRadius: 8,
-        marginLeft: 8,
+        marginLeft: 6,
     },
     toggleBadgeText: {
         color: '#000',
         fontSize: 10,
         fontWeight: 'bold',
+    },
+    categoryFilterContainer: {
+        marginBottom: 16,
+    },
+    categoryScroll: {
+        paddingHorizontal: 24,
+        gap: 8,
+    },
+    categoryChip: {
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        borderRadius: 20,
+        backgroundColor: 'rgba(255,255,255,0.08)',
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.1)',
+    },
+    categoryChipActive: {
+        backgroundColor: '#333',
+        borderColor: '#FFF',
+    },
+    categoryChipActiveFactura: {
+        backgroundColor: '#4F46E5',
+        borderColor: '#6366F1',
+    },
+    categoryChipActiveManager: {
+        backgroundColor: '#059669',
+        borderColor: '#10B981',
+    },
+    categoryChipActiveCombo: {
+        backgroundColor: '#D97706',
+        borderColor: '#F59E0B',
+    },
+    categoryChipText: {
+        color: '#888',
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    categoryChipTextActive: {
+        color: '#FFF',
     },
     scrollContent: {
         paddingHorizontal: 24,
@@ -373,42 +477,41 @@ const styles = StyleSheet.create({
     },
     cardContainer: {
         width: '100%',
-        marginBottom: 24,
+        marginBottom: 20,
         shadowColor: "#000",
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.5,
-        shadowRadius: 15,
-        elevation: 10,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.4,
+        shadowRadius: 12,
+        elevation: 8,
     },
     cardTouchable: {
-        borderRadius: 24,
+        borderRadius: 20,
         overflow: 'hidden',
         borderWidth: 1,
         borderColor: 'rgba(255,255,255,0.1)',
     },
     highlightedBorder: {
         borderColor: '#FDB813',
-        borderWidth: 2,
+        borderWidth: 1.5,
     },
     cardGradient: {
-        padding: 24,
-        minHeight: 200,
+        padding: 20,
     },
     cardHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
-        marginBottom: 20,
+        marginBottom: 14,
     },
     planName: {
-        fontSize: 24,
+        fontSize: 22,
         fontWeight: 'bold',
         color: '#FFF',
-        marginBottom: 4,
+        marginBottom: 2,
     },
     planTagline: {
-        fontSize: 14,
-        color: 'rgba(255,255,255,0.8)',
+        fontSize: 13,
+        color: 'rgba(255,255,255,0.85)',
     },
     popularBadge: {
         flexDirection: 'row',
@@ -416,18 +519,19 @@ const styles = StyleSheet.create({
         backgroundColor: '#FDB813',
         paddingHorizontal: 8,
         paddingVertical: 4,
-        borderRadius: 12,
+        borderRadius: 10,
         gap: 4,
     },
     popularText: {
-        fontSize: 10,
+        fontSize: 9,
         fontWeight: 'bold',
         color: '#000',
+        letterSpacing: 0.5,
     },
     priceContainer: {
         flexDirection: 'row',
         alignItems: 'baseline',
-        marginBottom: 8,
+        marginBottom: 4,
     },
     currency: {
         fontSize: 20,
@@ -436,74 +540,80 @@ const styles = StyleSheet.create({
         marginRight: 4,
     },
     price: {
-        fontSize: 48,
+        fontSize: 42,
         fontWeight: 'bold',
         color: '#FFF',
         letterSpacing: -1,
     },
     period: {
-        fontSize: 16,
+        fontSize: 15,
         color: 'rgba(255,255,255,0.7)',
         marginLeft: 4,
     },
     billingInfoContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 20,
-        gap: 10,
+        marginBottom: 12,
+        gap: 8,
     },
     billingInfoText: {
-        color: 'rgba(255,255,255,0.7)',
-        fontSize: 13,
+        color: 'rgba(255,255,255,0.75)',
+        fontSize: 12,
     },
     savingBadge: {
-        backgroundColor: 'rgba(255,255,255,0.2)',
+        backgroundColor: 'rgba(255,255,255,0.25)',
         paddingHorizontal: 6,
         paddingVertical: 2,
         borderRadius: 4,
     },
     savingText: {
         color: '#FFF',
-        fontSize: 11,
+        fontSize: 10,
         fontWeight: 'bold',
+    },
+    planDescription: {
+        color: 'rgba(255,255,255,0.85)',
+        fontSize: 13,
+        lineHeight: 18,
+        marginBottom: 14,
     },
     featuresContainer: {
         borderTopWidth: 1,
-        borderTopColor: 'rgba(255,255,255,0.2)',
-        paddingTop: 20,
-        marginBottom: 20,
-        gap: 12,
+        borderTopColor: 'rgba(255,255,255,0.15)',
+        paddingTop: 14,
+        marginBottom: 18,
+        gap: 10,
     },
     featureRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: 10,
     },
     featureText: {
         color: '#FFF',
-        fontSize: 15,
+        fontSize: 14,
         flex: 1,
     },
     ctaButton: {
         backgroundColor: '#FFF',
-        paddingVertical: 14,
+        paddingVertical: 13,
         borderRadius: 12,
         alignItems: 'center',
     },
     ctaText: {
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: 'bold',
     },
     footerNote: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
-        marginTop: 20,
+        gap: 6,
+        marginTop: 10,
         opacity: 0.6,
     },
     footerText: {
         color: '#FFF',
-        fontSize: 12,
+        fontSize: 11,
     },
     errorContainer: {
         flex: 1,
@@ -513,15 +623,15 @@ const styles = StyleSheet.create({
     },
     errorText: {
         color: '#888',
-        fontSize: 16,
+        fontSize: 15,
         textAlign: 'center',
         marginTop: 16,
-        marginBottom: 24,
+        marginBottom: 20,
     },
     retryButton: {
         backgroundColor: '#333',
-        paddingHorizontal: 24,
-        paddingVertical: 12,
+        paddingHorizontal: 20,
+        paddingVertical: 10,
         borderRadius: 8,
     },
     retryText: {
