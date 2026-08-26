@@ -78,20 +78,17 @@ const SettingsStack = () => {
     );
 };
 
-// 4. Drawer Principal (Menú Lateral) - TOTALMENTE EN LIMPIO Y BLINDADO
+// 4. Drawer Principal (Menú Lateral)
 const MainDrawer = () => {
     const { user } = useAuth();
     
-    // Extraemos el nombre del plan de forma segura (Login o Registro)
+    // Extraemos el nombre del plan de forma segura
     const userPlanName = user?.plan?.name || user?.plan; 
     const hasActivePlan = userPlanName && userPlanName !== 'Sin Plan Activo';
-    
-    // Si no tiene plan activo, lo forzamos a iniciar en 'Plans' de manera estricta
-    const initialRoute = hasActivePlan ? 'Monitor' : 'Plans';
 
     return (
        <Drawer.Navigator
-            initialRouteName={initialRoute}
+            initialRouteName={hasActivePlan ? 'Monitor' : 'Plans'}
             drawerContent={(props) => <CustomDrawer {...props} />}
             screenOptions={{
                 headerShown: false,
@@ -104,7 +101,6 @@ const MainDrawer = () => {
                     width: 300,
                 },
                 swipeEdgeWidth: 100,
-                // Si no tiene plan activo, bloqueamos el arrastre lateral por seguridad
                 swipeEnabled: hasActivePlan,
             }}
         >
@@ -176,7 +172,7 @@ const MainDrawer = () => {
 
 // 5. Navegador Raíz que decide qué mostrar
 const AppNavigator = () => {
-    const { isAuthenticated, isLoading } = useAuth();
+    const { isAuthenticated, isLoading, user } = useAuth();
 
     // --- CONFIGURACIÓN DE DEEP LINKING (MERCADO PAGO) ---
     const prefix = Linking.createURL('/');
@@ -207,7 +203,9 @@ const AppNavigator = () => {
     return (
         <NavigationContainer linking={linkingConfig}>
             {isAuthenticated ? (
-                <MainDrawer />
+                // La key fuerza un re-montaje completo del Drawer cada vez que
+                // el usuario cambia, garantizando que initialRouteName se evalúe de nuevo.
+                <MainDrawer key={user?.profile?.id || 'main'} />
             ) : (
                 <AuthStack />
             )}
