@@ -18,9 +18,10 @@ import { useNavigation } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import * as Haptics from 'expo-haptics';
+import * as Notifications from 'expo-notifications';
 import api from '../services/api';
 
-// --- COMPONENTES MEJORADOS ---
 const NotificationToggle = ({ 
     label, 
     description, 
@@ -30,26 +31,20 @@ const NotificationToggle = ({
     accentColor = '#FDB813',
     disabled = false
 }) => {
-    const [scaleAnim] = useState(new Animated.Value(1));
+    const scaleAnim = useRef(new Animated.Value(1)).current;
 
     const handlePress = () => {
         if (disabled) return;
         
-        // Feedback háptico suave
-        Haptics?.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        try {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        } catch (e) {
+            // Silenciar en simulador o dispositivos sin soporte
+        }
         
-        // Animación de escala
         Animated.sequence([
-            Animated.timing(scaleAnim, {
-                toValue: 0.98,
-                duration: 100,
-                useNativeDriver: true,
-            }),
-            Animated.timing(scaleAnim, {
-                toValue: 1,
-                duration: 100,
-                useNativeDriver: true,
-            }),
+            Animated.timing(scaleAnim, { toValue: 0.98, duration: 100, useNativeDriver: true }),
+            Animated.timing(scaleAnim, { toValue: 1, duration: 100, useNativeDriver: true }),
         ]).start();
 
         onValueChange();
@@ -113,75 +108,87 @@ const NotificationCard = ({ children, style }) => (
     </View>
 );
 
-/**
- * NotificationSettingsScreen - Configuración moderna y profesional de notificaciones
- * 
- * Mejoras implementadas:
- * 1. **Diseño Visual Moderno**: Uso de gradientes, glassmorphism y sombras sutiles
- * 2. **Microinteracciones**: Animaciones suaves y feedback háptico para mejor UX
- * 3. **Jerarquía Visual Clara**: Iconos categorizados, espaciado consistente y tipografía mejorada
- * 4. **Estados Inteligentes**: Deshabilitación inteligente de opciones cuando "Todas" está off
- * 5. **Feedback Visual**: Estados hover, pressed y disabled claramente diferenciados
- * 6. **Accesibilidad**: Áreas de toque ampliadas y contraste mejorado
- */
-
-const NotificationSettingsScreen = ({ navigation }) => {
-    const [settings, setSettings] = useState(null);
+const NotificationSettingsScreen = () => {
+    const navigation = useNavigation();
+    const [settings, setSettings] = useState({
+        all: true,
+        cancelaciones: true,
+        aperturaCajon: true,
+        cierreTurno: true,
+        descuentosAltos: true,
+        metaVenta: false,
+        seguridad: true
+    });
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
     const contentAnim = useRef(new Animated.Value(0)).current;
 
-    // Carga las preferencias del usuario al iniciar la pantalla
+    // Registrar token y cargar preferencias
     useEffect(() => {
-        const loadSettings = async () => {
+        const initPushAndSettings = async () => {
             try {
                 setIsLoading(true);
+
+                // 1. Pedir permisos push si no se tienen
+                const { status: existingStatus } = await Notifications.getPermissionsAsync();
+                let finalStatus = existingStatus;
+                if (existingStatus !== 'granted') {
+                    const { status } = await Notifications.requestPermissionsAsync();
+                    finalStatus = status;
+                }
+
+                // 2. Si hay permisos, registrar token en el backend
+                if (finalStatus === 'granted') {
+                    const tokenData = await Notifications.getExpoPushTokenAsync();
+                    await api.post('/auth/notifications/register-token', { pushToken: tokenData.data });
+                }
+
+                // 3. Cargar settings guardados
                 const response = await api.get('/auth/notifications/settings');
-                if (response.data.success) {
-                    const fetchedSettings = response.data.settings;
-                    const individualSettings = ['salesAlerts', 'weeklySummary', 'promotions', 'reminders'];
-                    const allEnabled = individualSettings.every(setting => fetchedSettings[setting]);
-                    setSettings({ ...fetchedSettings, all: allEnabled, security: true });
-                } else {
-                    throw new Error(response.data.message || "Error al cargar las preferencias.");
+                if (response.data?.success && response.data?.settings) {
+                    setSettings(prev => ({
+                        ...prev,
+                        ...response.data.settings,
+                        seguridad: true
+                    }));
                 }
             } catch (err) {
-                setError(err.message);
-                console.error("Error cargando preferencias:", err);
+                console.log('[Notifications] Info:', err.message);
+                // No bloquear la pantalla si falla la red en dev
             } finally {
                 setIsLoading(false);
+                Animated.timing(contentAnim, { toValue: 1, duration: 400, useNativeDriver: true }).start();
             }
         };
-        loadSettings();
-        
-        Animated.timing(contentAnim, { toValue: 1, duration: 600, useNativeDriver: true }).start();
+
+        initPushAndSettings();
     }, []);
 
-    // Guarda las preferencias en el backend cada vez que cambian
     const handleToggle = useCallback(async (key) => {
         const getNextState = (prevState) => {
-            const newSettings = { ...prevState };
+            const next = { ...prevState };
             if (key === 'all') {
-                const newValue = !prevState.all;
-                Object.keys(newSettings).forEach(k => { newSettings[k] = newValue; });
+                const newVal = !prevState.all;
+                Object.keys(next).forEach(k => { next[k] = newVal; });
             } else {
-                newSettings[key] = !newSettings[key];
+                next[key] = !next[key];
             }
-            newSettings.security = true; // Forzar que las de seguridad siempre estén activas
-            const individualSettings = ['salesAlerts', 'weeklySummary', 'promotions', 'reminders'];
-            newSettings.all = individualSettings.every(s => newSettings[s]);
-            return newSettings;
+            next.seguridad = true;
+            
+            const operationalKeys = ['cancelaciones', 'aperturaCajon', 'cierreTurno', 'descuentosAltos', 'metaVenta'];
+            next.all = operationalKeys.every(k => next[k]);
+            return next;
         };
-        
-        const newSettings = getNextState(settings);
-        setSettings(newSettings);
+
+        const updated = getNextState(settings);
+        setSettings(updated);
 
         try {
-            const { all, security, ...settingsToSave } = newSettings;
-            await api.put('/auth/notifications/settings', settingsToSave);
-        } catch (error) {
-            console.error("Error guardando preferencias:", error);
-            Alert.alert("Error", "No se pudieron guardar tus cambios.");
+            const { all, seguridad, ...toSave } = updated;
+            await api.put('/auth/notifications/settings', toSave);
+        } catch (err) {
+            console.error('Error guardando preferencias:', err);
+            Alert.alert('Aviso', 'No se pudieron sincronizar las preferencias con el servidor.');
         }
     }, [settings]);
 
@@ -203,7 +210,7 @@ const NotificationSettingsScreen = ({ navigation }) => {
                         </TouchableOpacity>
                         <View style={styles.headerCenter}>
                             <Text style={styles.headerTitle}>Notificaciones</Text>
-                            <Text style={styles.headerSubtitle}>Personaliza tus alertas</Text>
+                            <Text style={styles.headerSubtitle}>Alertas operativas y antifraude</Text>
                         </View>
                         <View style={styles.headerRight} />
                     </View>
@@ -211,23 +218,21 @@ const NotificationSettingsScreen = ({ navigation }) => {
 
                 {isLoading ? (
                     <ActivityIndicator size="large" color="#FDB813" style={{ flex: 1 }} />
-                ) : error ? (
-                    <View style={styles.centeredContainer}><Text style={styles.errorText}>Error: {error}</Text></View>
-                ) : settings && (
+                ) : (
                     <ScrollView 
                         contentContainerStyle={styles.scrollContainer}
                         showsVerticalScrollIndicator={false}
                     >
                         <SectionHeader 
-                            title="Control Principal"
-                            subtitle="Gestiona todas las notificaciones de una vez"
+                            title="Control Maestro"
+                            subtitle="Silencia o activa todas las notificaciones push"
                         />
                         
                         <NotificationCard style={styles.masterCard}>
                             <NotificationToggle
                                 icon="bell"
-                                label="Todas las Notificaciones"
-                                description="Activa o desactiva todas las alertas de la aplicación"
+                                label="Todas las Alertas"
+                                description="Recibir avisos de actividad en el restaurante"
                                 value={settings.all}
                                 onValueChange={() => handleToggle('all')}
                                 accentColor="#FDB813"
@@ -235,73 +240,73 @@ const NotificationSettingsScreen = ({ navigation }) => {
                         </NotificationCard>
 
                         <SectionHeader 
-                            title="Negocio y Ventas"
-                            subtitle="Mantente informado sobre el rendimiento"
+                            title="Auditoría y Antifraude"
+                            subtitle="Eventos críticos detectados en SoftRestaurant"
                         />
                         
                         <NotificationCard>
                             <NotificationToggle
-                                icon="trending-up"
-                                label="Alertas de Ventas"
-                                description="Recibe notificaciones sobre cambios importantes en ventas"
-                                value={settings.salesAlerts}
-                                onValueChange={() => handleToggle('salesAlerts')}
-                                accentColor="#22C55E"
+                                icon="alert-triangle"
+                                label="Cancelaciones de Platillos"
+                                description="Avisar cuando se borre un producto comandado"
+                                value={settings.cancelaciones}
+                                onValueChange={() => handleToggle('cancelaciones')}
+                                accentColor="#EF4444"
                                 disabled={!settings.all}
                             />
                             <View style={styles.divider} />
                             <NotificationToggle
-                                icon="bar-chart-2"
-                                label="Resumen Semanal"
-                                description="Reporte detallado del rendimiento cada lunes"
-                                value={settings.weeklySummary}
-                                onValueChange={() => handleToggle('weeklySummary')}
-                                accentColor="#3B82F6"
+                                icon="unlock"
+                                label="Apertura de Cajón sin Venta"
+                                description="Registros de apertura manual en caja"
+                                value={settings.aperturaCajon}
+                                onValueChange={() => handleToggle('aperturaCajon')}
+                                accentColor="#F97316"
                                 disabled={!settings.all}
                             />
                             <View style={styles.divider} />
                             <NotificationToggle
-                                icon="clock"
-                                label="Recordatorios"
-                                description="Tareas pendientes y fechas importantes"
-                                value={settings.reminders}
-                                onValueChange={() => handleToggle('reminders')}
-                                accentColor="#8B5CF6"
+                                icon="percent"
+                                label="Descuentos Elevados"
+                                description="Cuentas con descuentos superiores al 15%"
+                                value={settings.descuentosAltos}
+                                onValueChange={() => handleToggle('descuentosAltos')}
+                                accentColor="#EAB308"
                                 disabled={!settings.all}
                             />
                         </NotificationCard>
 
                         <SectionHeader 
-                            title="Marketing y Seguridad"
-                            subtitle="Promociones y alertas de seguridad"
+                            title="Cierre y Desempeño"
+                            subtitle="Cortes de caja y balance financiero"
                         />
                         
                         <NotificationCard>
                             <NotificationToggle
-                                icon="gift"
-                                label="Promociones y Novedades"
-                                description="Nuevas funciones, ofertas y contenido exclusivo"
-                                value={settings.promotions}
-                                onValueChange={() => handleToggle('promotions')}
-                                accentColor="#F59E0B"
+                                icon="check-circle"
+                                label="Cierres de Turno (Corte Z)"
+                                description="Resumen de venta total y balance al cerrar caja"
+                                value={settings.cierreTurno}
+                                onValueChange={() => handleToggle('cierreTurno')}
+                                accentColor="#22C55E"
                                 disabled={!settings.all}
                             />
                             <View style={styles.divider} />
                             <NotificationToggle
-                                icon="shield"
-                                label="Alertas de Seguridad"
-                                description="Notificaciones importantes sobre tu cuenta"
-                                value={settings.security}
-                                onValueChange={() => handleToggle('security')}
-                                accentColor="#EF4444"
-                                disabled={true} 
+                                icon="trending-up"
+                                label="Meta de Venta Diaria"
+                                description="Notificar al alcanzar el objetivo del día"
+                                value={settings.metaVenta}
+                                onValueChange={() => handleToggle('metaVenta')}
+                                accentColor="#3B82F6"
+                                disabled={!settings.all}
                             />
                         </NotificationCard>
 
                         <View style={styles.infoCard}>
-                            <Feather name="info" size={16} color="#888" />
+                            <Feather name="shield" size={16} color="#888" />
                             <Text style={styles.infoText}>
-                                Las notificaciones de seguridad no se pueden desactivar por tu protección.
+                                Las alertas críticas de seguridad y desconexión del agente local siempre permanecen activas.
                             </Text>
                         </View>
                     </ScrollView>
@@ -311,15 +316,9 @@ const NotificationSettingsScreen = ({ navigation }) => {
     );
 };
 
-// --- ESTILOS MODERNOS Y PROFESIONALES ---
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#0a0a0a',
-    },
-    gradient: {
-        flex: 1,
-    },
+    container: { flex: 1, backgroundColor: '#0a0a0a' },
+    gradient: { flex: 1 },
     headerBlur: {
         position: 'absolute',
         top: 0,
@@ -336,12 +335,7 @@ const styles = StyleSheet.create({
         paddingVertical: 16,
         paddingTop: Platform.OS === 'ios' ? 60 : 16,
     },
-    backButton: {
-        width: 44,
-        height: 44,
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
+    backButton: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
     backButtonInner: {
         width: 36,
         height: 36,
@@ -350,134 +344,72 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
     },
-    headerCenter: {
-        flex: 1,
-        alignItems: 'center',
-    },
-    headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: '#FFFFFF',
-        letterSpacing: 0.5,
-    },
-    headerSubtitle: {
-        fontSize: 12,
-        color: '#A9A9A9',
-        marginTop: 2,
-    },
-    headerRight: {
-        width: 44,
-    },
+    headerCenter: { flex: 1, alignItems: 'center' },
+    headerTitle: { fontSize: 18, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.5 },
+    headerSubtitle: { fontSize: 12, color: '#A9A9A9', marginTop: 2 },
+    headerRight: { width: 44 },
     scrollContainer: {
         paddingTop: Platform.OS === 'ios' ? 120 : 100,
         paddingHorizontal: 20,
         paddingBottom: 40,
     },
-    sectionHeader: {
-        marginTop: 32,
-        marginBottom: 16,
-    },
-    sectionTitle: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#FFFFFF',
-        marginBottom: 4,
-    },
-    sectionSubtitle: {
-        fontSize: 14,
-        color: '#A9A9A9',
-        lineHeight: 20,
-    },
+    sectionHeader: { marginTop: 28, marginBottom: 12 },
+    sectionTitle: { fontSize: 18, fontWeight: '700', color: '#FFFFFF', marginBottom: 2 },
+    sectionSubtitle: { fontSize: 13, color: '#A9A9A9', lineHeight: 18 },
     notificationCard: {
         borderRadius: 16,
         marginBottom: 16,
         overflow: 'hidden',
-        shadowColor: '#000',
-        shadowOffset: {
-            width: 0,
-            height: 4,
-        },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-        elevation: 8,
+        elevation: 4,
     },
     cardGradient: {
         flex: 1,
         borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderColor: 'rgba(255, 255, 255, 0.08)',
         borderRadius: 16,
     },
     masterCard: {
-        shadowColor: '#FDB813',
-        shadowOpacity: 0.2,
+        borderWidth: 1,
+        borderColor: 'rgba(253, 184, 19, 0.3)',
     },
-    toggleRow: {
-        overflow: 'hidden',
-    },
+    toggleRow: { overflow: 'hidden' },
     toggleContent: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: 20,
-        minHeight: 76,
+        padding: 16,
+        minHeight: 70,
     },
-    toggleLeft: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
+    toggleLeft: { flex: 1, flexDirection: 'row', alignItems: 'center' },
     iconContainer: {
-        width: 44,
-        height: 44,
-        borderRadius: 12,
+        width: 40,
+        height: 40,
+        borderRadius: 10,
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 16,
+        marginRight: 14,
     },
-    toggleTextContainer: {
-        flex: 1,
-    },
-    toggleLabel: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#FFFFFF',
-        marginBottom: 4,
-        lineHeight: 20,
-    },
-    toggleDescription: {
-        fontSize: 13,
-        color: '#A9A9A9',
-        lineHeight: 18,
-    },
-    disabledText: {
-        opacity: 0.5,
-    },
-    switch: {
-        marginLeft: 16,
-        transform: [{ scale: 1.1 }],
-    },
+    toggleTextContainer: { flex: 1 },
+    toggleLabel: { fontSize: 15, fontWeight: '600', color: '#FFFFFF', marginBottom: 2 },
+    toggleDescription: { fontSize: 12, color: '#A9A9A9', lineHeight: 16 },
+    disabledText: { opacity: 0.4 },
+    switch: { marginLeft: 12 },
     divider: {
         height: 1,
-        backgroundColor: 'rgba(255, 255, 255, 0.08)',
-        marginLeft: 76,
+        backgroundColor: 'rgba(255, 255, 255, 0.06)',
+        marginLeft: 68,
     },
     infoCard: {
         flexDirection: 'row',
-        alignItems: 'flex-start',
-        backgroundColor: 'rgba(136, 136, 136, 0.1)',
+        alignItems: 'center',
+        backgroundColor: 'rgba(255, 255, 255, 0.04)',
         borderRadius: 12,
-        padding: 16,
-        marginTop: 24,
+        padding: 14,
+        marginTop: 12,
         borderWidth: 1,
-        borderColor: 'rgba(136, 136, 136, 0.2)',
+        borderColor: 'rgba(255, 255, 255, 0.08)',
     },
-    infoText: {
-        fontSize: 13,
-        color: '#A9A9A9',
-        marginLeft: 12,
-        flex: 1,
-        lineHeight: 18,
-    },
+    infoText: { fontSize: 12, color: '#888', marginLeft: 10, flex: 1, lineHeight: 16 },
 });
 
 export default NotificationSettingsScreen;

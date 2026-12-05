@@ -13,7 +13,8 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.nextmanager.app"
     },
     "android": {
       "minSdkVersion": 23,
@@ -22,11 +23,23 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.nextmanager.app"
+      "package": "com.nextmanager.app",
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/adaptive-icon.png",
+          "color": "#10B981"
+        }
+      ]
+    ],
     "runtimeVersion": "1.0.0",
     "updates": {
       "url": "https://u.expo.dev/8387b113-b372-4944-8b0e-8c1c65945631"

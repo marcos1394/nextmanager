@@ -11,30 +11,26 @@ export const AuthProvider = ({ children }) => {
 
     /**
      * Función interna para manejar el éxito de la autenticación.
-     * Guarda tokens y actualiza el estado del usuario.
+     * Guarda tokens y actualiza el encabezado por defecto de axios.
      */
     const handleAuthSuccess = async (data) => {
-        const { accessToken, refreshToken, user } = data;
+        const { accessToken, refreshToken } = data;
         
-        if (!accessToken || !refreshToken || !user) {
+        if (!accessToken || !refreshToken) {
             throw new Error("Respuesta de autenticación inválida.");
         }
 
-        // 1. Guardamos ambos tokens y los datos básicos del usuario
+        // Guardamos tokens en SecureStore
         await SecureStore.setItemAsync('accessToken', accessToken);
         await SecureStore.setItemAsync('refreshToken', refreshToken);
-        await SecureStore.setItemAsync('userData', JSON.stringify(user));
         
-        // 2. Actualizamos la instancia de API
+        // Actualizamos la instancia de API
         api.defaults.headers.common['Authorization'] = accessToken;
-        
-        // 3. Actualizamos el estado
-        setUser(user);
     };
 
     /**
      * Verifica si ya existe una sesión válida al iniciar la app.
-     * Retorna los datos del usuario para uso inmediato.
+     * Consulta /auth/account-details para obtener los datos completos y aplanados.
      */
     const verifySession = useCallback(async () => {
         try {
@@ -47,11 +43,25 @@ export const AuthProvider = ({ children }) => {
 
             const response = await getAccountDetails(); 
             
-            if (response.success) {
+            if (response.success && response.data) {
+                // Aplanamos la estructura para que la app lea 'id', 'hasActivePlan', 'plan' y 'restaurants' de forma directa
+                const fullUserData = {
+                    id: response.data.profile?.id,
+                    name: response.data.profile?.name,
+                    email: response.data.profile?.email,
+                    avatarUrl: response.data.profile?.avatarUrl,
+                    memberSince: response.data.profile?.memberSince,
+                    plan: response.data.plan,
+                    planName: response.data.plan?.name || null,
+                    hasActivePlan: !!(response.data.plan?.name && response.data.plan?.name !== 'Sin Plan Activo'),
+                    billing: response.data.billing,
+                    restaurants: response.data.restaurants || []
+                };
+
                 // Sincronizar el caché fresco
-                await SecureStore.setItemAsync('userData', JSON.stringify(response.data));
-                setUser(response.data);
-                return response.data; 
+                await SecureStore.setItemAsync('userData', JSON.stringify(fullUserData));
+                setUser(fullUserData);
+                return fullUserData; 
             } else {
                 setUser(null);
                 return null;
@@ -72,7 +82,7 @@ export const AuthProvider = ({ children }) => {
                     console.log('Error leyendo caché:', cacheError);
                 }
             }
-            // Si falla y no hay caché (y el refresh token falló), limpiamos el usuario
+            // Si falla y no hay caché, limpiamos el usuario
             setUser(null);
             return null;
         } finally {
@@ -86,36 +96,37 @@ export const AuthProvider = ({ children }) => {
     }, [verifySession]);
 
     /**
-     * Maneja el inicio de sesión y devuelve la ruta de redirección.
+     * Maneja el inicio de sesión.
+     * Carga el perfil completo en un único paso antes de actualizar el estado del usuario.
      */
     const login = async (email, password) => {
         try {
-            // 1. Llamada a la API
+            setIsLoading(true);
+            // 1. Llamada a la API de login
             const response = await loginUser(email, password); 
             
-            // 2. Guardado de sesión
+            // 2. Guardado de tokens
             await handleAuthSuccess(response.data);
             
-            // 3. Obtención de datos frescos y completos (incluyendo 'plan' y 'restaurants')
+            // 3. Obtención de datos completos (/account-details) para establecer setUser una sola vez
             const userData = await verifySession();
 
             if (!userData) {
                 throw new Error('Error al verificar el perfil del usuario.');
             }
 
-            // AppNavigator se encargará automáticamente observando el estado de autenticación.
             return userData;
 
         } catch (error) {
             await logout(); 
             throw error;
+        } finally {
+            setIsLoading(false);
         }
     };
 
     /**
-     * Maneja el registro.
-     * CORRECCIÓN: Se remueve el "await logout()" del catch. Si el registro falla por red o datos,
-     * no existía una sesión previa que limpiar, evitando bucles asíncronos concurrentes.
+     * Maneja el registro de usuario.
      */
     const register = async (registrationData) => {
         try {
@@ -123,13 +134,12 @@ export const AuthProvider = ({ children }) => {
             await handleAuthSuccess(response.data);
             return response.data;
         } catch (error) {
-            // No disparamos un logout local para evitar colapsar hilos de red innecesariamente si la pasarela falla.
             throw error;
         }
     };
 
     /**
-     * Cierra sesión.
+     * Cierra la sesión activa.
      */
     const logout = async () => {
         try {

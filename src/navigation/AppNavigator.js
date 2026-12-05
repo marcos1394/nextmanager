@@ -11,13 +11,17 @@ import LandingPage from '../screens/LandingPage';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
 
-// --- PANTALLAS PRINCIPALES ---
+// --- MÓDULOS ACTIVOS DEL POS ---
 import MonitorScreen from '../screens/MonitorScreen';
-import ReportScreen from '../screens/ReportScreen';
-import LogbookScreen from '../screens/LogbookScreen';
-import TasksScreen from '../screens/TasksScreen';
+import MesasScreen from '../screens/MesasScreen';
+import MeserosScreen from '../screens/MeserosScreen';
+import TurnosScreen from '../screens/TurnosScreen';
+import VentasScreen from '../screens/VentasScreen';
+import ProductosScreen from '../screens/ProductosScreen';
+import ReportesScreen from '../screens/ReportesScreen';
+import CortesScreen from '../screens/CortesScreen';
 
-// --- PANTALLAS DE PAGO ---
+// --- PANTALLAS DE PAGO / SUSCRIPCIÓN ---
 import PlanSelectionScreen from '../screens/PlanSelection';
 import PaymentGatewayScreen from '../screens/PaymentScreen';
 import PaymentSuccessScreen from '../screens/PaymentSuccess';
@@ -66,7 +70,7 @@ const PaymentStack = () => {
     );
 };
 
-// 3. Stack para Configuración (permite sub-navegación interna)
+// 3. Stack para Configuración
 const SettingsStack = () => {
     return (
         <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -78,32 +82,30 @@ const SettingsStack = () => {
     );
 };
 
-// 4. Drawer Principal (Menú Lateral)
+// 4. Drawer Principal (Menú Lateral con los Módulos del POS)
 const MainDrawer = () => {
     const { user } = useAuth();
-    
-    // Extraemos el nombre del plan de forma segura
-    const userPlanName = user?.plan?.name || user?.plan; 
-    const hasActivePlan = userPlanName && userPlanName !== 'Sin Plan Activo';
+    const hasActivePlan = user?.hasActivePlan ?? false;
 
     return (
-       <Drawer.Navigator
+        <Drawer.Navigator
             initialRouteName={hasActivePlan ? 'Monitor' : 'Plans'}
             drawerContent={(props) => <CustomDrawer {...props} />}
             screenOptions={{
                 headerShown: false,
-                drawerActiveBackgroundColor: 'rgba(253, 184, 19, 0.15)',
-                drawerActiveTintColor: '#FDB813',
-                drawerInactiveTintColor: '#A0A0A0',
-                drawerLabelStyle: { marginLeft: -20, fontSize: 15, fontWeight: '500' },
+                drawerActiveBackgroundColor: 'rgba(16, 185, 129, 0.15)',
+                drawerActiveTintColor: '#10B981',
+                drawerInactiveTintColor: '#94A3B8',
+                drawerLabelStyle: { marginLeft: -18, fontSize: 14, fontWeight: '600' },
                 drawerStyle: {
-                    backgroundColor: '#000',
+                    backgroundColor: '#0B0F19',
                     width: 300,
                 },
                 swipeEdgeWidth: 100,
                 swipeEnabled: hasActivePlan,
             }}
         >
+            {/* 1. MONITOR */}
             <Drawer.Screen 
                 name="Monitor" 
                 component={MonitorScreen} 
@@ -113,33 +115,77 @@ const MainDrawer = () => {
                 }}
             />
 
+            {/* 2. MESAS */}
             <Drawer.Screen 
-                name="Reports" 
-                component={ReportScreen} 
+                name="Mesas" 
+                component={MesasScreen} 
                 options={{
-                    drawerIcon: ({ color }) => <Feather name="bar-chart-2" size={22} color={color} />,
-                    title: 'Reportes'
+                    drawerIcon: ({ color }) => <MaterialCommunityIcons name="table-chair" size={22} color={color} />,
+                    title: 'Mesas y Comandas'
                 }}
             />
 
+            {/* 3. MESEROS */}
             <Drawer.Screen 
-                name="Logbook" 
-                component={LogbookScreen} 
+                name="Meseros" 
+                component={MeserosScreen} 
                 options={{
-                    drawerIcon: ({ color }) => <Feather name="book-open" size={22} color={color} />,
-                    title: 'Bitácora'
+                    drawerIcon: ({ color }) => <MaterialCommunityIcons name="account-group-outline" size={22} color={color} />,
+                    title: 'Meseros'
                 }}
             />
 
+            {/* 4. TURNOS */}
             <Drawer.Screen 
-                name="Tasks" 
-                component={TasksScreen} 
+                name="Turnos" 
+                component={TurnosScreen} 
                 options={{
-                    drawerIcon: ({ color }) => <Feather name="check-square" size={22} color={color} />,
-                    title: 'Tareas'
+                    drawerIcon: ({ color }) => <MaterialCommunityIcons name="clock-time-four-outline" size={22} color={color} />,
+                    title: 'Turnos'
                 }}
             />
-            
+
+            {/* 5. VENTAS */}
+            <Drawer.Screen 
+                name="Ventas" 
+                component={VentasScreen} 
+                options={{
+                    drawerIcon: ({ color }) => <MaterialCommunityIcons name="chart-box-outline" size={22} color={color} />,
+                    title: 'Ventas y Órdenes'
+                }}
+            />
+
+            {/* 6. PRODUCTOS */}
+            <Drawer.Screen 
+                name="Productos" 
+                component={ProductosScreen} 
+                options={{
+                    drawerIcon: ({ color }) => <MaterialCommunityIcons name="silverware-fork-knife" size={22} color={color} />,
+                    title: 'Productos por Categoría'
+                }}
+            />
+
+            {/* 7. REPORTES */}
+            <Drawer.Screen 
+                name="Reportes" 
+                component={ReportesScreen} 
+                options={{
+                    drawerIcon: ({ color }) => <MaterialCommunityIcons name="finance" size={22} color={color} />,
+                    title: 'Reportes y BI'
+                }}
+            />
+
+            {/* 8. CORTES */}
+            <Drawer.Screen 
+                name="Cortes" 
+                component={CortesScreen} 
+                options={{
+                    drawerIcon: ({ color }) => <MaterialCommunityIcons name="calculator-variant-outline" size={22} color={color} />,
+                    title: 'Cortes de Caja'
+                }}
+            />
+
+            {/* MÓDULOS AUXILIARES */}
             <Drawer.Screen 
                 name="Plans" 
                 component={PaymentStack} 
@@ -170,11 +216,10 @@ const MainDrawer = () => {
     );
 };
 
-// 5. Navegador Raíz que decide qué mostrar
+// 5. Navegador Raíz
 const AppNavigator = () => {
     const { isAuthenticated, isLoading, user } = useAuth();
 
-    // --- CONFIGURACIÓN DE DEEP LINKING (MERCADO PAGO) ---
     const prefix = Linking.createURL('/');
     
     const linkingConfig = {
@@ -194,8 +239,8 @@ const AppNavigator = () => {
 
     if (isLoading) {
         return (
-            <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center' }}>
-                <ActivityIndicator size="large" color="#FDB813" />
+            <View style={{ flex: 1, backgroundColor: '#0B0F19', justifyContent: 'center', alignItems: 'center' }}>
+                <ActivityIndicator size="large" color="#10B981" />
             </View>
         );
     }
@@ -203,9 +248,7 @@ const AppNavigator = () => {
     return (
         <NavigationContainer linking={linkingConfig}>
             {isAuthenticated ? (
-                // La key fuerza un re-montaje completo del Drawer cada vez que
-                // el usuario cambia, garantizando que initialRouteName se evalúe de nuevo.
-                <MainDrawer key={user?.profile?.id || 'main'} />
+                <MainDrawer key={`${user?.id || 'user'}-${user?.hasActivePlan ? 'active' : 'inactive'}`} />
             ) : (
                 <AuthStack />
             )}
